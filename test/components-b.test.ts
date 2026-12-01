@@ -48,6 +48,15 @@ describe("maintainer", () => {
   });
 });
 
+test("maintainer breakdown hides repositories without outside contributors", () => {
+  const cfg = fixtureConfig();
+  cfg.maintained.push("me/solo");
+  const s = snapWithExtras();
+  s.repos["me/solo"] = { fullName: "me/solo", url: "https://github.com/me/solo", description: "", stars: 5, forks: 1, releases: 0, contributors: [], mergedPrs: 0, thirdPartyMergedPrs: 0 };
+  const m = buildModels(cfg, s, fixtureHistory(1)).models.find((x) => x.key === "maintainer")!;
+  expect((m.data as { repos: { name: string }[] }).repos.map((r) => r.name)).not.toContain("me/solo");
+});
+
 describe("footprint", () => {
   test("lists repos with stars and merged PR counts", async () => {
     const m = models().models.find((x) => x.key === "footprint")!;

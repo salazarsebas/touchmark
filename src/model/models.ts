@@ -224,7 +224,7 @@ function buildMaintainer(cfg: Config, snap: Snapshot, hist: History): ComponentM
     view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "agg:third_party_prs", TREND_DAYS), TREND_DAYS)),
     view("Contributors", people, formatDelta(delta(hist, "agg:contributors", TREND_DAYS), TREND_DAYS)),
   ];
-  const data: MaintainerData = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
+  const data: MaintainerData = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).filter((r) => r.contributors > 0).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
   return {
     key: "maintainer",
     kind: "maintainer",
