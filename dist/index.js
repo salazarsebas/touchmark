@@ -40324,17 +40324,35 @@ class GitHub {
     throw new GitHubError(`GitHub request failed after ${RETRIES} attempts: ${url} -> ${last}`);
   }
   async graphql(query, variables = {}) {
-    const res = await this.request(`${this.api}/graphql`, { method: "POST", body: JSON.stringify({ query, variables }) });
-    if (!res.ok)
-      throw new GitHubError(`GitHub GraphQL ${res.status}: ${await res.text()}`);
-    const body = await res.json();
-    if (body.errors?.length) {
-      const first = body.errors[0];
+    const { data, errors } = await this.graphqlRaw(query, variables);
+    if (errors.length) {
+      const first = errors[0];
       if (first.type === "NOT_FOUND")
         throw new NotFoundError(first.message);
-      throw new GitHubError(`GitHub GraphQL error: ${body.errors.map((e) => e.message).join("; ")}`);
+      throw new GitHubError(`GitHub GraphQL error: ${errors.map((e) => e.message).join("; ")}`);
     }
-    return body.data;
+    return data;
+  }
+  async graphqlPartial(query, variables = {}) {
+    const { data, errors } = await this.graphqlRaw(query, variables);
+    const fatal = errors.filter((e) => e.type !== "NOT_FOUND");
+    if (fatal.length || !data)
+      throw new GitHubError(`GitHub GraphQL error: ${(fatal.length ? fatal : errors).map((e) => e.message).join("; ")}`);
+    return data;
+  }
+  async graphqlRaw(query, variables) {
+    for (let attempt = 1;; attempt++) {
+      const res = await this.request(`${this.api}/graphql`, { method: "POST", body: JSON.stringify({ query, variables }) });
+      if (!res.ok)
+        throw new GitHubError(`GitHub GraphQL ${res.status}: ${await res.text()}`);
+      const body = await res.json();
+      const errors = body.errors ?? [];
+      if (errors.some((e) => e.type === "RATE_LIMITED") && attempt < RETRIES) {
+        await this.sleep(60000 * attempt);
+        continue;
+      }
+      return { data: body.data, errors };
+    }
   }
   async get(pathOrUrl) {
     const url = pathOrUrl.startsWith("http") ? pathOrUrl : `${this.api}${pathOrUrl}`;
@@ -40559,8 +40577,9 @@ async function fetchStack(gh, login, opts) {
 `);
     let data;
     try {
-      data = await gh.graphql(`query($id: ID!) { ${fields} }`, { id });
-    } catch {
+      data = await gh.graphqlPartial(`query($id: ID!) { ${fields} }`, { id });
+    } catch (e) {
+      opts.onWarning?.(`Language stats for ${batch.length} repositories could not be read (${e.message}); the stack card may be incomplete.`);
       continue;
     }
     for (const repo of Object.values(data)) {
@@ -40611,7 +40630,15 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
   const prev = o.previous ?? {};
   const now = o.now ?? new Date;
   const fetchImpl = o.fetch ?? fetch;
-  const user = await fetchUser(gh, login, now);
+  let user;
+  try {
+    user = await fetchUser(gh, login, now);
+  } catch (e) {
+    if (!prev.user)
+      throw new Error(`Could not read the GitHub profile for ${login}: ${e.message}`);
+    warnings.push(`Could not refresh profile stats for ${login} (${e.message}); using the last snapshot.`);
+    user = prev.user;
+  }
   const repos = {};
   for (const name of trackedRepos(cfg)) {
     try {
@@ -40650,7 +40677,13 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
   }
   let stack = prev.stack ?? [];
   try {
-    stack = await fetchStack(gh, login, { include: cfg.stack.include, exclude: cfg.stack.exclude, limit: cfg.stack.limit, extraRepos: [...trackedRepos(cfg), ...footprint.top.map((f) => f.fullName)] });
+    stack = await fetchStack(gh, login, {
+      include: cfg.stack.include,
+      exclude: cfg.stack.exclude,
+      limit: cfg.stack.limit,
+      extraRepos: [...Object.values(repos).map((r) => r.fullName), ...footprint.top.map((f) => f.fullName)],
+      onWarning: (w) => warnings.push(w)
+    });
   } catch (e) {
     warnings.push(`Could not refresh the language stack (${e.message}).`);
   }

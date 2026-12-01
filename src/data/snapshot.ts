@@ -36,7 +36,14 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
   const now = o.now ?? new Date();
   const fetchImpl = o.fetch ?? fetch;
 
-  const user = await fetchUser(gh, login, now);
+  let user: UserStats;
+  try {
+    user = await fetchUser(gh, login, now);
+  } catch (e) {
+    if (!prev.user) throw new Error(`Could not read the GitHub profile for ${login}: ${(e as Error).message}`);
+    warnings.push(`Could not refresh profile stats for ${login} (${(e as Error).message}); using the last snapshot.`);
+    user = prev.user;
+  }
 
   const repos: Record<string, RepoStats> = {};
   for (const name of trackedRepos(cfg)) {
@@ -83,7 +90,13 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
 
   let stack: LangShare[] = prev.stack ?? [];
   try {
-    stack = await fetchStack(gh, login, { include: cfg.stack.include, exclude: cfg.stack.exclude, limit: cfg.stack.limit, extraRepos: [...trackedRepos(cfg), ...footprint.top.map((f) => f.fullName)] });
+    stack = await fetchStack(gh, login, {
+      include: cfg.stack.include,
+      exclude: cfg.stack.exclude,
+      limit: cfg.stack.limit,
+      extraRepos: [...Object.values(repos).map((r) => r.fullName), ...footprint.top.map((f) => f.fullName)],
+      onWarning: (w) => warnings.push(w),
+    });
   } catch (e) {
     warnings.push(`Could not refresh the language stack (${(e as Error).message}).`);
   }

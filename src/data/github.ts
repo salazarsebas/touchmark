@@ -51,15 +51,36 @@ export class GitHub {
   }
 
   async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    const res = await this.request(`${this.api}/graphql`, { method: "POST", body: JSON.stringify({ query, variables }) });
-    if (!res.ok) throw new GitHubError(`GitHub GraphQL ${res.status}: ${await res.text()}`);
-    const body = (await res.json()) as { data?: T; errors?: { type?: string; message: string }[] };
-    if (body.errors?.length) {
-      const first = body.errors[0]!;
+    const { data, errors } = await this.graphqlRaw<T>(query, variables);
+    if (errors.length) {
+      const first = errors[0]!;
       if (first.type === "NOT_FOUND") throw new NotFoundError(first.message);
-      throw new GitHubError(`GitHub GraphQL error: ${body.errors.map((e) => e.message).join("; ")}`);
+      throw new GitHubError(`GitHub GraphQL error: ${errors.map((e) => e.message).join("; ")}`);
     }
-    return body.data as T;
+    return data as T;
+  }
+
+  /** Like graphql(), but returns partial data when the only errors are NOT_FOUND aliases. */
+  async graphqlPartial<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+    const { data, errors } = await this.graphqlRaw<T>(query, variables);
+    const fatal = errors.filter((e) => e.type !== "NOT_FOUND");
+    if (fatal.length || !data) throw new GitHubError(`GitHub GraphQL error: ${(fatal.length ? fatal : errors).map((e) => e.message).join("; ")}`);
+    return data;
+  }
+
+  private async graphqlRaw<T>(query: string, variables: Record<string, unknown>): Promise<{ data: T | undefined; errors: { type?: string; message: string }[] }> {
+    for (let attempt = 1; ; attempt++) {
+      const res = await this.request(`${this.api}/graphql`, { method: "POST", body: JSON.stringify({ query, variables }) });
+      if (!res.ok) throw new GitHubError(`GitHub GraphQL ${res.status}: ${await res.text()}`);
+      const body = (await res.json()) as { data?: T; errors?: { type?: string; message: string }[] };
+      const errors = body.errors ?? [];
+      // GraphQL reports rate limiting as HTTP 200 with a RATE_LIMITED error.
+      if (errors.some((e) => e.type === "RATE_LIMITED") && attempt < RETRIES) {
+        await this.sleep(60_000 * attempt);
+        continue;
+      }
+      return { data: body.data, errors };
+    }
   }
 
   private async get(pathOrUrl: string): Promise<Response> {

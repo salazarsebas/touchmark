@@ -34,7 +34,11 @@ async function ownedRepos(gh: GitHub, login: string): Promise<{ id: string; name
   return { id, names };
 }
 
-export async function fetchStack(gh: GitHub, login: string, opts: { include: string[]; exclude: string[]; limit: number; extraRepos: string[] }): Promise<LangShare[]> {
+export async function fetchStack(
+  gh: GitHub,
+  login: string,
+  opts: { include: string[]; exclude: string[]; limit: number; extraRepos: string[]; onWarning?: (message: string) => void },
+): Promise<LangShare[]> {
   const { id, names } = await ownedRepos(gh, login);
   const excluded = new Set(opts.exclude.map((r) => r.toLowerCase()));
   const repos = [...new Map([...names, ...opts.extraRepos, ...opts.include].map((r) => [r.toLowerCase(), r])).values()].filter((r) => !excluded.has(r.toLowerCase()));
@@ -50,9 +54,10 @@ export async function fetchStack(gh: GitHub, login: string, opts: { include: str
       .join("\n");
     let data: Record<string, RepoLangs | null>;
     try {
-      data = await gh.graphql<Record<string, RepoLangs | null>>(`query($id: ID!) { ${fields} }`, { id });
-    } catch {
-      continue; // one bad batch should not hide the whole stack
+      data = await gh.graphqlPartial<Record<string, RepoLangs | null>>(`query($id: ID!) { ${fields} }`, { id });
+    } catch (e) {
+      opts.onWarning?.(`Language stats for ${batch.length} repositories could not be read (${(e as Error).message}); the stack card may be incomplete.`);
+      continue;
     }
     for (const repo of Object.values(data)) {
       const all = repo?.defaultBranchRef?.target.all?.totalCount ?? 0;
