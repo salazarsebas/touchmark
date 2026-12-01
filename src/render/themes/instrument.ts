@@ -1,5 +1,6 @@
 import type { FontBook } from "../fonts";
 import { esc, measureSpaced, n, text } from "../svg";
+import { fitText } from "../text";
 import type { Theme } from "./types";
 
 const LABEL = 10;
@@ -45,11 +46,11 @@ export function instrument(book: FontBook): Theme {
       }
       return out;
     },
-    metric({ x, y, t, label, value, delta, first }) {
+    metric({ x, y, w, t, label, value, delta, first }) {
       const ix = first ? x : x + 18;
       return (
         (first ? "" : `<line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y + theme.metricHeight - 8)}" stroke="${t.border}"/>`) +
-        text(book, "mono-400", LABEL, ix, y + 16, t.muted, label.toUpperCase(), { spacing: 1 }) +
+        text(book, "mono-400", LABEL, ix, y + 16, t.muted, fitText(book, "mono-400", LABEL, label.toUpperCase(), w - (ix - x) - 12 - label.length), { spacing: 1 }) +
         text(book, "sans-500", 27, ix, y + 48, t.text, value, { spacing: -0.5, cls: "tm-num" }) +
         (delta ? text(book, "mono-400", 10, ix, y + 64, t.positive, delta) : "")
       );

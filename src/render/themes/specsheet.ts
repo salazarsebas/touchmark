@@ -1,5 +1,6 @@
 import type { FontBook } from "../fonts";
 import { esc, measureSpaced, n, text } from "../svg";
+import { fitText } from "../text";
 import type { Theme } from "./types";
 
 export function specsheet(book: FontBook): Theme {
@@ -39,9 +40,9 @@ export function specsheet(book: FontBook): Theme {
     metric({ x, y, w, t, label, value, delta }) {
       return (
         `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${theme.metricHeight - 6}" rx="10" fill="${t.surface}" stroke="${t.border}"/>` +
-        text(book, "mono-400", 9.5, x + 14, y + 22, t.muted, label.toUpperCase(), { spacing: 1 }) +
+        text(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28 - label.length * 1), { spacing: 1 }) +
         text(book, "sans-600", 24, x + 14, y + 50, t.text, value, { spacing: -0.4, cls: "tm-num" }) +
-        (delta ? text(book, "mono-400", 9.5, x + w - 12, y + 22, t.positive, delta, { anchor: "end" }) : "")
+        (delta ? text(book, "mono-400", 9.5, x + w - 14, y + 49, t.positive, delta, { anchor: "end" }) : "")
       );
     },
     chip({ x, y, t, text: label }) {
