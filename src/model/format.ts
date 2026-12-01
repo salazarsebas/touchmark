@@ -29,3 +29,9 @@ export function hostOf(url: string): string {
     return url;
   }
 }
+
+export function formatCompact(v: number): string {
+  if (v < 1000) return String(v);
+  if (v < 100_000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return `${Math.round(v / 1000)}k`;
+}

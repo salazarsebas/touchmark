@@ -2,7 +2,7 @@ import type { Achievement, ComponentKind, Config, HeaderMetricKey, MetricKey, Pr
 import { distinctContributors } from "../data/metrics";
 import { packageKey, type Snapshot } from "../data/snapshot";
 import { delta, type History, series } from "../history/history";
-import { formatDelta, formatNumber, hostOf, roundForAlt } from "./format";
+import { formatCompact, formatDelta, formatNumber, hostOf, roundForAlt } from "./format";
 
 export { roundForAlt } from "./format";
 
@@ -191,6 +191,98 @@ function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapsh
   };
 }
 
+export interface MaintainerData {
+  metrics: MetricView[];
+  repos: { name: string; contributors: number }[];
+  footer: string;
+}
+
+export interface FootprintData {
+  entries: { fullName: string; stars: string; prs: string; avatar: string }[];
+  more: number;
+  footer: string;
+}
+
+export interface AchievementsData {
+  items: AchievementView[];
+  footer: string;
+}
+
+export interface StackData {
+  langs: { name: string; color: string; share: number; label: string }[];
+  footer: string;
+}
+
+function buildMaintainer(cfg: Config, snap: Snapshot, hist: History): ComponentModel | null {
+  const repos = cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
+  if (!repos.length) return null;
+  const thirdParty = repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0);
+  const people = distinctContributors(repos).length;
+  const metrics = [
+    view("PR reviews", snap.user.reviewsLifetime, formatDelta(delta(hist, "user:reviews", TREND_DAYS), TREND_DAYS)),
+    view("Reviews · 12 mo", snap.user.reviewsLastYear),
+    view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "agg:third_party_prs", TREND_DAYS), TREND_DAYS)),
+    view("Contributors", people, formatDelta(delta(hist, "agg:contributors", TREND_DAYS), TREND_DAYS)),
+  ];
+  const data: MaintainerData = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
+  return {
+    key: "maintainer",
+    kind: "maintainer",
+    title: "Maintainer and technical leadership",
+    alt: `Maintainer: ${roundForAlt(snap.user.reviewsLifetime)} pull request reviews, ${roundForAlt(thirdParty)} third-party pull requests merged from ${roundForAlt(people)} contributors across ${repos.length} repositories`,
+    link: repos[0]!.url,
+    sources: [...repos.map((r) => ({ label: `${r.fullName} contributors`, url: `${r.url}/graphs/contributors` })), { label: "Metric definitions", url: DOCS_METRICS }],
+    data,
+  };
+}
+
+function buildFootprint(snap: Snapshot, warnings: string[]): ComponentModel | null {
+  const fp = snap.footprint;
+  if (!fp.top.length) {
+    warnings.push("The ecosystem footprint has no external repositories with merged pull requests; the footprint card is skipped.");
+    return null;
+  }
+  const entries = fp.top.map((e) => ({ fullName: e.fullName, stars: formatCompact(e.stars), prs: `${e.mergedPrs} merged PR${e.mergedPrs === 1 ? "" : "s"}`, avatar: e.ownerAvatar }));
+  const data: FootprintData = { entries, more: Math.max(0, fp.totalRepos - fp.top.length), footer: footerSources(["api.github.com"]) };
+  return {
+    key: "footprint",
+    kind: "footprint",
+    title: "Ecosystem footprint",
+    alt: `Merged contributions to ${roundForAlt(fp.totalRepos)} external repositories, including ${fp.top.slice(0, 3).map((e) => e.fullName).join(", ")}`,
+    link: `https://github.com/search?q=${encodeURIComponent(`is:pr is:merged author:${snap.user.login} -user:${snap.user.login}`)}&type=pullrequests`,
+    sources: [{ label: "Merged PRs on GitHub", url: `https://github.com/search?q=${encodeURIComponent(`is:pr is:merged author:${snap.user.login} -user:${snap.user.login}`)}&type=pullrequests` }],
+    data,
+  };
+}
+
+function buildAchievements(cfg: Config, snap: Snapshot, warnings: string[]): ComponentModel | null {
+  if (!cfg.achievements.length) return null;
+  const sorted = [...cfg.achievements].sort((a, b) => b.date.localeCompare(a.date));
+  for (const a of sorted) if (snap.urls[a.evidence] === false) warnings.push(`Evidence for achievement "${a.id}" (${a.evidence}) did not respond; it is shown without the evidence check.`);
+  const data: AchievementsData = { items: sorted.map((a) => achievementView(a, snap)), footer: footerSources([...new Set(sorted.map((a) => hostOf(a.evidence)))].slice(0, 3)) };
+  return {
+    key: "achievements",
+    kind: "achievements",
+    title: "Recognition",
+    alt: `Recognition: ${sorted.map((a) => a.title).join("; ")}`,
+    sources: sorted.map((a) => ({ label: a.title, url: a.evidence })),
+    data,
+  };
+}
+
+function buildStack(snap: Snapshot): ComponentModel | null {
+  if (!snap.stack.length) return null;
+  const data: StackData = { langs: snap.stack.map((l) => ({ ...l, label: `${(l.share * 100).toFixed(1)}%` })), footer: footerSources(["api.github.com"]) };
+  return {
+    key: "stack",
+    kind: "stack",
+    title: "Languages",
+    alt: `Languages weighted by authorship: ${snap.stack.slice(0, 5).map((l) => `${l.name} ${Math.round(l.share * 100)}%`).join(", ")}`,
+    sources: [{ label: "GitHub API", url: GITHUB_API.url }, { label: "Metric definitions", url: DOCS_METRICS }],
+    data,
+  };
+}
+
 export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildResult {
   const warnings: string[] = [];
   const models: ComponentModel[] = [buildHeader(cfg, snap, hist)];
@@ -198,5 +290,6 @@ export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildRe
     const m = buildProject(cfg, p, i, snap, hist, warnings);
     if (m) models.push(m);
   });
+  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap)]) if (m) models.push(m);
   return { models, warnings };
 }

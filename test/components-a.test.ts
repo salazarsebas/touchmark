@@ -86,7 +86,7 @@ describe("project", () => {
 
   test("weak explicit metric triggers a warning", () => {
     const { warnings } = model("project-cougr", 1, "");
-    expect(warnings.length).toBe(0);
+    expect(warnings.filter((w) => w.includes("cougr")).length).toBe(0);
     const cfg = fixtureConfig();
     cfg.projects[1]!.metrics = ["releases"];
     const w = buildModels(cfg, fixtureSnapshot(), fixtureHistory(1)).warnings;

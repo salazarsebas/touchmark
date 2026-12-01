@@ -2,6 +2,7 @@ import type { Accent, ComponentKind, ThemeName } from "../config/schema";
 import type { ComponentModel } from "../model/models";
 import { renderHeader } from "./components/header";
 import { renderProject } from "./components/project";
+import { renderAchievements, renderFootprint, renderMaintainer, renderStack } from "./components/sections";
 import type { RenderContext } from "./components/context";
 import type { FontBook } from "./fonts";
 import { type Mode, tokens } from "./palette";
@@ -21,6 +22,10 @@ type Renderer = (m: ComponentModel, ctx: RenderContext) => string;
 export const RENDERERS: Partial<Record<ComponentKind, Renderer>> = {
   header: renderHeader,
   project: renderProject,
+  maintainer: renderMaintainer,
+  footprint: renderFootprint,
+  achievements: renderAchievements,
+  stack: renderStack,
 };
 
 const BASE_STYLE = ".tm-num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum'}";

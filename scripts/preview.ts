@@ -15,6 +15,28 @@ const book = await FontBook.load(new URL("../fonts/", import.meta.url));
 const only = process.argv[2];
 
 const snap = fixtureSnapshot("2026-12-01", 59);
+const PIXEL = "";
+snap.footprint = {
+  totalRepos: 95,
+  top: [
+    { fullName: "elizaOS/eliza", url: "", stars: 19938, mergedPrs: 1, ownerAvatar: PIXEL },
+    { fullName: "electric-capital/open-dev-data", url: "", stars: 1972, mergedPrs: 1, ownerAvatar: PIXEL },
+    { fullName: "OFFER-HUB/offer-hub-monorepo", url: "", stars: 58, mergedPrs: 34, ownerAvatar: PIXEL },
+    { fullName: "safetrustcr/frontend-SafeTrust", url: "", stars: 42, mergedPrs: 5, ownerAvatar: PIXEL },
+    { fullName: "Kaizenode/starkiro", url: "", stars: 37, mergedPrs: 1, ownerAvatar: PIXEL },
+    { fullName: "Kaizenode/SafeSwap", url: "", stars: 27, mergedPrs: 1, ownerAvatar: PIXEL },
+  ],
+};
+snap.stack = [
+  { name: "TypeScript", color: "#3178c6", share: 0.62 },
+  { name: "Rust", color: "#dea584", share: 0.13 },
+  { name: "Solidity", color: "#AA6746", share: 0.1 },
+  { name: "Python", color: "#3572A5", share: 0.07 },
+  { name: "Cairo", color: "#ff4a48", share: 0.04 },
+  { name: "JavaScript", color: "#f1e05a", share: 0.02 },
+  { name: "Shell", color: "#89e051", share: 0.01 },
+  { name: "Noir", color: "#2f1f49", share: 0.01 },
+];
 const { models } = buildModels(fixtureConfig(), snap, fixtureHistory(60));
 for (const theme of ["instrument", "specsheet"] as const)
   for (const mode of ["dark", "light"] as const)
