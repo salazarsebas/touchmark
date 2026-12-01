@@ -1,0 +1,11 @@
+# Real-data smoke test used by .github/workflows/e2e.yml
+profile:
+  name: Sebastián Salazar
+  role: Founder, Acachete Labs
+  thesis: Open-source infrastructure for ZK, blockchain and AI.
+maintained: [salazarsebas/cougr]
+projects:
+  - repo: salazarsebas/cougr
+    name: Cougr
+    evidence: traction
+    packages: [{ registry: crates, name: cougr-core }]

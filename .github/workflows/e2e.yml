@@ -1,0 +1,21 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: touchmark-e2e
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          config: test/e2e/touchmark.yml
+          output_branch: e2e-output
+          readme: ""
