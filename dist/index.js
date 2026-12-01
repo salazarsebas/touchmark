@@ -40584,15 +40584,20 @@ async function fetchStack(gh, login, opts) {
 }
 
 // src/data/urls.ts
+function isBroken(status) {
+  return status === 404 || status === 410 || status >= 500;
+}
 async function checkUrl(url, fetchImpl = fetch) {
+  let reachable = false;
   for (const method of ["HEAD", "GET"]) {
     try {
       const res = await fetchImpl(url, { method, redirect: "follow", headers: { "user-agent": "touchmark" }, signal: AbortSignal.timeout(1e4) });
       if (res.status < 400)
         return true;
+      reachable = !isBroken(res.status);
     } catch {}
   }
-  return false;
+  return reachable;
 }
 
 // src/data/snapshot.ts

@@ -116,6 +116,12 @@ describe("checkUrl", () => {
     expect(f.calls.length).toBe(0);
   });
 
+  test("bot walls (403, 405, 429) count as reachable, 404 and 5xx do not", async () => {
+    const status = (code: number) => (async () => new Response("", { status: code })) as unknown as typeof fetch;
+    for (const code of [403, 405, 429]) expect(await checkUrl("https://example.org", status(code))).toBe(true);
+    for (const code of [404, 410, 500, 503]) expect(await checkUrl("https://example.org", status(code))).toBe(false);
+  });
+
   test("false on network error", async () => {
     const impl = (async () => {
       throw new Error("timeout");

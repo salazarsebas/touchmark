@@ -34,4 +34,4 @@ For each repository you own (public, not a fork) plus the ones you maintain or c
 
 ## Evidence
 
-Achievements come from your config, so they are labelled **Evidence**, never **Verified**. Each one must link to a public `https://` page. Touchmark checks that the link answers on every run; if it doesn't, the entry loses its check mark and the run logs a warning.
+Achievements come from your config, so they are labelled **Evidence**, never **Verified**. Each one must link to a public `https://` page. Touchmark checks the link on every run. A 404, 410, server error or network failure removes the entry's check mark and logs a warning. Some hosts (DoraHacks, X, LinkedIn) refuse automated requests with 403, 405 or 429 even though the page is public; those still count as reachable.
