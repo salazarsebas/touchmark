@@ -40439,13 +40439,13 @@ function isBot(login, type) {
 }
 async function fetchRepo(gh, fullName, login) {
   const [owner, name] = fullName.split("/");
+  const data = await gh.graphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { nameWithOwner url description stargazerCount forkCount releases { totalCount } } }`, { owner, name });
+  const canonical = data.repository.nameWithOwner;
   const notBots = BOT_AUTHORS.map((b) => `-author:${b}`).join(" ");
-  const data = await gh.graphql(`query($owner: String!, $name: String!, $merged: String!, $thirdParty: String!) {
-      repository(owner: $owner, name: $name) { nameWithOwner url description stargazerCount forkCount releases { totalCount } }
+  const counts = await gh.graphql(`query($merged: String!, $thirdParty: String!) {
       merged: search(type: ISSUE, query: $merged, first: 0) { issueCount }
       thirdParty: search(type: ISSUE, query: $thirdParty, first: 0) { issueCount }
-    }`, { owner, name, merged: `repo:${fullName} is:pr is:merged`, thirdParty: `repo:${fullName} is:pr is:merged -author:${login} ${notBots}` });
-  const canonical = data.repository.nameWithOwner;
+    }`, { merged: `repo:${canonical} is:pr is:merged`, thirdParty: `repo:${canonical} is:pr is:merged -author:${login} ${notBots}` });
   const people = await gh.restPaged(`/repos/${canonical}/contributors?per_page=100&anon=false`);
   const self2 = login.toLowerCase();
   return {
@@ -40456,8 +40456,8 @@ async function fetchRepo(gh, fullName, login) {
     forks: data.repository.forkCount,
     releases: data.repository.releases.totalCount,
     contributors: people.filter((p) => p.login && !isBot(p.login, p.type) && p.login.toLowerCase() !== self2).map((p) => p.login),
-    mergedPrs: data.merged.issueCount,
-    thirdPartyMergedPrs: data.thirdParty.issueCount
+    mergedPrs: counts.merged.issueCount,
+    thirdPartyMergedPrs: counts.thirdParty.issueCount
   };
 }
 function distinctContributors(repos) {
@@ -40617,6 +40617,8 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
     try {
       const stats = await fetchRepo(gh, name, login);
       repos[name] = stats;
+      if (stats.fullName.toLowerCase() !== name.toLowerCase())
+        warnings.push(`Repository ${name} now lives at ${stats.fullName}; update touchmark.yml so links and history use the new name.`);
     } catch (e) {
       if (e instanceof NotFoundError) {
         warnings.push(`Repository ${name} was not found; its card is skipped. Check the name in touchmark.yml.`);
@@ -40642,7 +40644,7 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
   }
   let footprint = prev.footprint ?? { top: [], totalRepos: 0 };
   try {
-    footprint = await fetchFootprint(gh, login, { owners: cfg.exclude_owners, repos: trackedRepos(cfg), since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10) }, cfg.footprint.pin, cfg.footprint.limit, fetchImpl);
+    footprint = await fetchFootprint(gh, login, { owners: cfg.exclude_owners, repos: [...trackedRepos(cfg), ...Object.values(repos).map((r) => r.fullName)], since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10) }, cfg.footprint.pin, cfg.footprint.limit, fetchImpl);
   } catch (e) {
     warnings.push(`Could not refresh the ecosystem footprint (${e.message}).`);
   }

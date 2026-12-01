@@ -21,16 +21,30 @@ const contributors = [
 
 describe("fetchRepo", () => {
   test("excludes bots and the user from contributors", async () => {
-    const f = fakeFetch([gql("repository(", repoData), rest("/repos/salazarsebas/cougr/contributors", contributors)]);
+    const f = fakeFetch([gql("repository(", repoData), gql("merged: search", repoData), rest("/repos/salazarsebas/cougr/contributors", contributors)]);
     const gh = new GitHub("t", { fetch: f.impl, sleep: noSleep });
     const r = await fetchRepo(gh, "salazarsebas/cougr", "salazarsebas");
     expect(r.contributors).toEqual(["alice", "bob"]);
     expect(r).toMatchObject({ fullName: "salazarsebas/cougr", stars: 54, forks: 157, releases: 9, mergedPrs: 420, thirdPartyMergedPrs: 301 });
   });
 
+  test("renamed repos are searched under their canonical name", async () => {
+    const f = fakeFetch([
+      gql("repository(", { repository: { ...repoData.repository, nameWithOwner: "mislav/hub", url: "https://github.com/mislav/hub" } }),
+      { match: (u, b) => u.endsWith("/graphql") && b.includes("search(") && b.includes("repo:mislav/hub"), respond: () => json({ data: { merged: { issueCount: 402 }, thirdParty: { issueCount: 300 } } }) },
+      { match: (u, b) => u.endsWith("/graphql") && b.includes("repo:github/hub"), respond: () => json({ data: { merged: { issueCount: 0 }, thirdParty: { issueCount: 0 } } }) },
+      rest("/repos/mislav/hub/contributors", contributors),
+    ]);
+    const gh = new GitHub("t", { fetch: f.impl, sleep: noSleep });
+    const r = await fetchRepo(gh, "github/hub", "salazarsebas");
+    expect(r.fullName).toBe("mislav/hub");
+    expect(r.mergedPrs).toBe(402);
+    expect(r.thirdPartyMergedPrs).toBe(300);
+  });
+
   test("follows pagination of contributors", async () => {
     const f = fakeFetch([
-      gql("repository(", repoData),
+      gql("repository(", repoData), gql("merged: search", repoData),
       { match: (u) => u.includes("contributors") && u.includes("page=2"), respond: () => json([{ login: "carol", type: "User" }]) },
       rest("/repos/salazarsebas/cougr/contributors", contributors, { link: '<https://api.github.com/repos/salazarsebas/cougr/contributors?per_page=100&anon=false&page=2>; rel="next"' }),
     ]);
@@ -49,7 +63,7 @@ describe("fetchRepo", () => {
     let n = 0;
     const f = fakeFetch([
       { match: (u) => u.endsWith("/graphql") && n++ === 0, respond: () => new Response("bad gateway", { status: 502 }) },
-      gql("repository(", repoData),
+      gql("repository(", repoData), gql("merged: search", repoData),
       rest("/repos/salazarsebas/cougr/contributors", contributors),
     ]);
     const gh = new GitHub("t", { fetch: f.impl, sleep: noSleep });

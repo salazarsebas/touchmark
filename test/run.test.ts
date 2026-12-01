@@ -39,6 +39,7 @@ function github() {
     gql("createdAt", { user: { login: "ada", name: "Ada", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 42 } } }),
     gql("contributionsCollection", { user: { y0: { totalPullRequestReviewContributions: 12 }, last: { totalPullRequestReviewContributions: 12 } } }),
     gql("repository(owner", { repository: { nameWithOwner: "ada/engine", url: "https://github.com/ada/engine", description: "The analytical engine.", stargazerCount: 120, forkCount: 33, releases: { totalCount: 2 } }, merged: { issueCount: 50 }, thirdParty: { issueCount: 20 } }),
+    gql("merged: search", { merged: { issueCount: 50 }, thirdParty: { issueCount: 20 } }),
     rest("/repos/ada/engine/contributors", [{ login: "ada", type: "User" }, { login: "charles", type: "User" }]),
     { match: (u, b) => u.endsWith("/graphql") && b.includes("search("), respond: () => json({ data: { search: { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } }) },
     gql("repositories(", { user: { id: "U", repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } }),

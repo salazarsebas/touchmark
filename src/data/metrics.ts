@@ -9,22 +9,29 @@ export function isBot(login: string, type?: string): boolean {
 
 interface RepoQuery {
   repository: { nameWithOwner: string; url: string; description: string | null; stargazerCount: number; forkCount: number; releases: { totalCount: number } };
+}
+
+interface CountQuery {
   merged: { issueCount: number };
   thirdParty: { issueCount: number };
 }
 
 export async function fetchRepo(gh: GitHub, fullName: string, login: string): Promise<RepoStats> {
   const [owner, name] = fullName.split("/") as [string, string];
-  const notBots = BOT_AUTHORS.map((b) => `-author:${b}`).join(" ");
   const data = await gh.graphql<RepoQuery>(
-    `query($owner: String!, $name: String!, $merged: String!, $thirdParty: String!) {
-      repository(owner: $owner, name: $name) { nameWithOwner url description stargazerCount forkCount releases { totalCount } }
+    `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { nameWithOwner url description stargazerCount forkCount releases { totalCount } } }`,
+    { owner, name },
+  );
+  // Search does not follow renames or transfers, so count PRs under the canonical name GitHub resolved.
+  const canonical = data.repository.nameWithOwner;
+  const notBots = BOT_AUTHORS.map((b) => `-author:${b}`).join(" ");
+  const counts = await gh.graphql<CountQuery>(
+    `query($merged: String!, $thirdParty: String!) {
       merged: search(type: ISSUE, query: $merged, first: 0) { issueCount }
       thirdParty: search(type: ISSUE, query: $thirdParty, first: 0) { issueCount }
     }`,
-    { owner, name, merged: `repo:${fullName} is:pr is:merged`, thirdParty: `repo:${fullName} is:pr is:merged -author:${login} ${notBots}` },
+    { merged: `repo:${canonical} is:pr is:merged`, thirdParty: `repo:${canonical} is:pr is:merged -author:${login} ${notBots}` },
   );
-  const canonical = data.repository.nameWithOwner;
   const people = await gh.restPaged<{ login: string; type?: string }>(`/repos/${canonical}/contributors?per_page=100&anon=false`);
   const self = login.toLowerCase();
   return {
@@ -35,8 +42,8 @@ export async function fetchRepo(gh: GitHub, fullName: string, login: string): Pr
     forks: data.repository.forkCount,
     releases: data.repository.releases.totalCount,
     contributors: people.filter((p) => p.login && !isBot(p.login, p.type) && p.login.toLowerCase() !== self).map((p) => p.login),
-    mergedPrs: data.merged.issueCount,
-    thirdPartyMergedPrs: data.thirdParty.issueCount,
+    mergedPrs: counts.merged.issueCount,
+    thirdPartyMergedPrs: counts.thirdParty.issueCount,
   };
 }
 

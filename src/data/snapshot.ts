@@ -43,6 +43,7 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     try {
       const stats = await fetchRepo(gh, name, login);
       repos[name] = stats;
+      if (stats.fullName.toLowerCase() !== name.toLowerCase()) warnings.push(`Repository ${name} now lives at ${stats.fullName}; update touchmark.yml so links and history use the new name.`);
     } catch (e) {
       if (e instanceof NotFoundError) {
         warnings.push(`Repository ${name} was not found; its card is skipped. Check the name in touchmark.yml.`);
@@ -71,7 +72,7 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     footprint = await fetchFootprint(
       gh,
       login,
-      { owners: cfg.exclude_owners, repos: trackedRepos(cfg), since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10) },
+      { owners: cfg.exclude_owners, repos: [...trackedRepos(cfg), ...Object.values(repos).map((r) => r.fullName)], since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10) },
       cfg.footprint.pin,
       cfg.footprint.limit,
       fetchImpl,

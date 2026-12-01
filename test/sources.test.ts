@@ -149,6 +149,31 @@ describe("collectSnapshot", () => {
     expect(snapshot.urls["https://lib.dev"]).toBe(true);
   });
 
+  test("warns when a configured repository was renamed and excludes its new name from the footprint", async () => {
+    const cfg = parseConfig(`profile: { name: A, role: B, thesis: C }\nmaintained: [old/name]\n`);
+    let footprintQuery = "";
+    const f = fakeFetch([
+      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } } }),
+      gql("contributionsCollection", { user: { y0: { totalPullRequestReviewContributions: 1 }, last: { totalPullRequestReviewContributions: 1 } } }),
+      gql("repository(owner", { repository: { nameWithOwner: "new/name", url: "https://github.com/new/name", description: "", stargazerCount: 1, forkCount: 1, releases: { totalCount: 0 } } }),
+      gql("merged: search", { merged: { issueCount: 1 }, thirdParty: { issueCount: 0 } }),
+      rest("/repos/new/name/contributors", []),
+      {
+        match: (u, b) => u.endsWith("/graphql") && b.includes("search(type: ISSUE, query: $q"),
+        respond: (_u, b) => {
+          footprintQuery = b;
+          return json({ data: { search: { issueCount: 1, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [prNode("new/name", 5)] } } });
+        },
+      },
+      gql("repositories(", { user: { id: "U", repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } }),
+    ]);
+    const gh = new GitHub("t", { fetch: f.impl, sleep: noSleep });
+    const { snapshot, warnings } = await collectSnapshot(cfg, gh, "me", { fetch: f.impl, now: new Date("2026-12-01T00:00:00Z") });
+    expect(warnings.some((w) => w.includes("old/name") && w.includes("new/name"))).toBe(true);
+    expect(snapshot.footprint.top.map((e) => e.fullName)).not.toContain("new/name");
+    expect(footprintQuery).not.toBe("");
+  });
+
   test("skips a missing repository with a warning", async () => {
     const cfg = parseConfig(`profile: { name: A, role: B, thesis: C }\nprojects: [{ repo: gone/away, evidence: traction }]\n`);
     const f = fakeFetch([
