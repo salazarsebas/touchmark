@@ -1,7 +1,7 @@
 import type { Achievement, ComponentKind, Config, HeaderMetricKey, MetricKey, ProjectConfig } from "../config/schema";
 import { distinctContributors } from "../data/metrics";
 import { packageKey, type Snapshot } from "../data/snapshot";
-import { delta, type History, series } from "../history/history";
+import { delta, deltaSum, type History, seriesSum } from "../history/history";
 import { formatCompact, formatDelta, formatNumber, hostOf, roundForAlt } from "./format";
 
 export { roundForAlt } from "./format";
@@ -119,23 +119,23 @@ const METRIC_LABEL: Record<MetricKey, string> = {
 
 const AUTO_ORDER: MetricKey[] = ["downloads_recent", "contributors", "forks", "stars", "merged_prs", "releases", "downloads"];
 
-function projectMetric(p: ProjectConfig, key: MetricKey, snap: Snapshot, hist: History): (MetricView & { histKey: string }) | null {
+function projectMetric(p: ProjectConfig, key: MetricKey, snap: Snapshot, hist: History): (MetricView & { histKeys: string[] }) | null {
   const repo = p.repo ? snap.repos[p.repo] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === p.repo!.toLowerCase()) : undefined;
   const pkgs = p.packages.map((ref) => snap.packages[packageKey(ref)]).filter((x) => x !== undefined);
   let raw: number | undefined;
-  let histKey = "";
+  let histKeys: string[] = [];
   let label = METRIC_LABEL[key];
   if (key === "downloads" || key === "downloads_recent") {
     if (!pkgs.length) return null;
     raw = pkgs.reduce((a, x) => a + (key === "downloads" ? x.downloads : x.recent), 0);
-    histKey = `pkg:${packageKey(p.packages[0]!)}:${key === "downloads" ? "downloads" : "recent"}`;
+    histKeys = p.packages.filter((ref) => snap.packages[packageKey(ref)]).map((ref) => `pkg:${packageKey(ref)}:${key === "downloads" ? "downloads" : "recent"}`);
     if (key === "downloads_recent") label = `Downloads · ${pkgs[0]!.recentWindow}`;
   } else {
     if (!repo) return null;
     raw = { stars: repo.stars, forks: repo.forks, contributors: repo.contributors.length, merged_prs: repo.mergedPrs, releases: repo.releases }[key];
-    histKey = `repo:${repo.fullName}:${key}`;
+    histKeys = [`repo:${repo.fullName}:${key}`];
   }
-  return { ...view(label, raw, formatDelta(delta(hist, histKey, TREND_DAYS), TREND_DAYS)), histKey };
+  return { ...view(label, raw, formatDelta(deltaSum(hist, histKeys, TREND_DAYS), TREND_DAYS)), histKeys };
 }
 
 function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapshot, hist: History, warnings: string[]): ComponentModel | null {
@@ -144,18 +144,18 @@ function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapsh
   const name = p.name ?? p.repo!.split("/")[1]!;
   const achievements = p.achievements.map((id) => cfg.achievements.find((a) => a.id === id)!).filter(Boolean).map((a) => achievementView(a, snap));
 
-  let metrics: (MetricView & { histKey: string })[] = [];
+  let metrics: (MetricView & { histKeys: string[] })[] = [];
   if (p.metrics) {
     metrics = p.metrics.map((k) => projectMetric(p, k, snap, hist)).filter((x) => x !== null);
     for (const m of metrics) if (m.raw < WEAK) warnings.push(`Project "${p.id}" shows ${m.label} = ${m.raw}. Consider \`evidence: recognition\` or a stronger metric.`);
   } else if (p.evidence === "traction") {
-    metrics = AUTO_ORDER.map((k) => projectMetric(p, k, snap, hist)).filter((x) => x !== null && x.raw >= WEAK) as (MetricView & { histKey: string })[];
+    metrics = AUTO_ORDER.map((k) => projectMetric(p, k, snap, hist)).filter((x) => x !== null && x.raw >= WEAK) as (MetricView & { histKeys: string[] })[];
     metrics = metrics.slice(0, 4);
   }
   if (p.evidence !== "traction" && !p.metrics) metrics = [];
 
   const primary = metrics[0];
-  const spark = primary && hist.length >= 7 ? series(hist, primary.histKey, SPARK_DAYS) : [];
+  const spark = primary && hist.length >= 7 ? seriesSum(hist, primary.histKeys, SPARK_DAYS) : [];
   const live = p.evidence === "product" && !!p.url && snap.urls[p.url] === true;
   const hosts = [...(repo || metrics.length ? ["api.github.com"] : []), ...p.packages.map((x) => `${x.registry === "crates" ? "crates.io" : "npmjs.com"}/${x.name}`), ...achievements.map((a) => a.host)];
   const data: ProjectData = {
@@ -166,7 +166,7 @@ function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapsh
     description: p.description ?? repo?.description ?? "",
     evidence: p.evidence,
     stack: p.stack,
-    metrics: metrics.map(({ histKey: _h, ...m }) => m),
+    metrics: metrics.map(({ histKeys: _h, ...m }) => m),
     spark,
     sparkLabel: primary ? `${primary.label.split(" · ")[0]} · ${SPARK_DAYS}d trend` : "",
     achievements,
@@ -213,16 +213,29 @@ export interface StackData {
   footer: string;
 }
 
+function maintainedRepos(cfg: Config, snap: Snapshot) {
+  return cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
+}
+
+/** Config-dependent series stored alongside the snapshot so maintainer deltas share the value's basis. */
+export function historyExtras(cfg: Config, snap: Snapshot): Record<string, number> {
+  const repos = maintainedRepos(cfg, snap);
+  return {
+    "maint:contributors": distinctContributors(repos).length,
+    "maint:third_party_prs": repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0),
+  };
+}
+
 function buildMaintainer(cfg: Config, snap: Snapshot, hist: History): ComponentModel | null {
-  const repos = cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
+  const repos = maintainedRepos(cfg, snap);
   if (!repos.length) return null;
   const thirdParty = repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0);
   const people = distinctContributors(repos).length;
   const metrics = [
     view("PR reviews", snap.user.reviewsLifetime, formatDelta(delta(hist, "user:reviews", TREND_DAYS), TREND_DAYS)),
     view("Reviews · 12 mo", snap.user.reviewsLastYear),
-    view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "agg:third_party_prs", TREND_DAYS), TREND_DAYS)),
-    view("Contributors", people, formatDelta(delta(hist, "agg:contributors", TREND_DAYS), TREND_DAYS)),
+    view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "maint:third_party_prs", TREND_DAYS), TREND_DAYS)),
+    view("Contributors", people, formatDelta(delta(hist, "maint:contributors", TREND_DAYS), TREND_DAYS)),
   ];
   const data: MaintainerData = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).filter((r) => r.contributors > 0).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
   return {

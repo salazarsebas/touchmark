@@ -5,7 +5,7 @@ import { loadConfig } from "./config/load";
 import { GitHub } from "./data/github";
 import { collectSnapshot, type Snapshot } from "./data/snapshot";
 import { appendSnapshot, type History } from "./history/history";
-import { buildModels } from "./model/models";
+import { buildModels, historyExtras } from "./model/models";
 import { commitFile, OUTPUT_DIR, publishFiles, readBranchFile } from "./output/branch";
 import { applyBlocks, buildBlocks } from "./output/readme";
 import { FontBook } from "./render/fonts";
@@ -51,7 +51,7 @@ export async function run(o: RunOptions = {}): Promise<RunResult> {
   const previous = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`)) ?? "null") as Snapshot | null;
 
   const { snapshot, warnings } = await collectSnapshot(cfg, gh, login, { ...(previous ? { previous } : {}), ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.now ? { now: o.now } : {}) });
-  const nextHistory = appendSnapshot(history, snapshot);
+  const nextHistory = appendSnapshot(history, snapshot, historyExtras(cfg, snapshot));
   const built = buildModels(cfg, snapshot, nextHistory);
   warnings.push(...built.warnings);
 

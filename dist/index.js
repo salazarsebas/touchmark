@@ -40695,19 +40695,12 @@ function flatten(s) {
   v["agg:downloads"] = Object.values(s.packages).reduce((a, p) => a + p.downloads, 0);
   return v;
 }
-function appendSnapshot(h, s) {
+function appendSnapshot(h, s, extra = {}) {
   const date = s.takenAt.slice(0, 10);
-  const next = h.filter((p) => p.date !== date).concat({ date, values: flatten(s) });
+  const next = h.filter((p) => p.date !== date).concat({ date, values: { ...flatten(s), ...extra } });
   next.sort((a, b) => a.date.localeCompare(b.date));
   const cutoff = Date.parse(date) - (KEEP_DAYS - 1) * DAY2;
   return next.filter((p) => Date.parse(p.date) >= cutoff);
-}
-function series(h, key, days) {
-  const last = h.at(-1);
-  if (!last)
-    return [];
-  const from = Date.parse(last.date) - days * DAY2;
-  return h.filter((p) => Date.parse(p.date) >= from && (key in p.values)).map((p) => p.values[key]);
 }
 function delta(h, key, days) {
   if (h.length < MIN_POINTS)
@@ -40719,6 +40712,23 @@ function delta(h, key, days) {
   const limit = Date.parse(last.date) - days * DAY2;
   const base = [...h].reverse().find((p) => Date.parse(p.date) <= limit && (key in p.values));
   return base ? current - base.values[key] : null;
+}
+function deltaSum(h, keys, days) {
+  let total = 0;
+  for (const k of keys) {
+    const d = delta(h, k, days);
+    if (d === null)
+      return null;
+    total += d;
+  }
+  return total;
+}
+function seriesSum(h, keys, days) {
+  const last = h.at(-1);
+  if (!last)
+    return [];
+  const from = Date.parse(last.date) - days * 86400000;
+  return h.filter((p) => Date.parse(p.date) >= from && keys.every((k) => (k in p.values))).map((p) => keys.reduce((a, k) => a + p.values[k], 0));
 }
 
 // src/model/format.ts
@@ -40814,22 +40824,22 @@ function projectMetric(p, key, snap, hist) {
   const repo = p.repo ? snap.repos[p.repo] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === p.repo.toLowerCase()) : undefined;
   const pkgs = p.packages.map((ref) => snap.packages[packageKey(ref)]).filter((x) => x !== undefined);
   let raw;
-  let histKey = "";
+  let histKeys = [];
   let label = METRIC_LABEL[key];
   if (key === "downloads" || key === "downloads_recent") {
     if (!pkgs.length)
       return null;
     raw = pkgs.reduce((a, x) => a + (key === "downloads" ? x.downloads : x.recent), 0);
-    histKey = `pkg:${packageKey(p.packages[0])}:${key === "downloads" ? "downloads" : "recent"}`;
+    histKeys = p.packages.filter((ref) => snap.packages[packageKey(ref)]).map((ref) => `pkg:${packageKey(ref)}:${key === "downloads" ? "downloads" : "recent"}`);
     if (key === "downloads_recent")
       label = `Downloads · ${pkgs[0].recentWindow}`;
   } else {
     if (!repo)
       return null;
     raw = { stars: repo.stars, forks: repo.forks, contributors: repo.contributors.length, merged_prs: repo.mergedPrs, releases: repo.releases }[key];
-    histKey = `repo:${repo.fullName}:${key}`;
+    histKeys = [`repo:${repo.fullName}:${key}`];
   }
-  return { ...view(label, raw, formatDelta(delta(hist, histKey, TREND_DAYS), TREND_DAYS)), histKey };
+  return { ...view(label, raw, formatDelta(deltaSum(hist, histKeys, TREND_DAYS), TREND_DAYS)), histKeys };
 }
 function buildProject(cfg, p, index, snap, hist, warnings) {
   const repo = p.repo ? snap.repos[p.repo] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === p.repo.toLowerCase()) : undefined;
@@ -40850,7 +40860,7 @@ function buildProject(cfg, p, index, snap, hist, warnings) {
   if (p.evidence !== "traction" && !p.metrics)
     metrics = [];
   const primary = metrics[0];
-  const spark = primary && hist.length >= 7 ? series(hist, primary.histKey, SPARK_DAYS) : [];
+  const spark = primary && hist.length >= 7 ? seriesSum(hist, primary.histKeys, SPARK_DAYS) : [];
   const live = p.evidence === "product" && !!p.url && snap.urls[p.url] === true;
   const hosts = [...repo || metrics.length ? ["api.github.com"] : [], ...p.packages.map((x) => `${x.registry === "crates" ? "crates.io" : "npmjs.com"}/${x.name}`), ...achievements.map((a) => a.host)];
   const data = {
@@ -40861,7 +40871,7 @@ function buildProject(cfg, p, index, snap, hist, warnings) {
     description: p.description ?? repo?.description ?? "",
     evidence: p.evidence,
     stack: p.stack,
-    metrics: metrics.map(({ histKey: _h, ...m }) => m),
+    metrics: metrics.map(({ histKeys: _h, ...m }) => m),
     spark,
     sparkLabel: primary ? `${primary.label.split(" · ")[0]} · ${SPARK_DAYS}d trend` : "",
     achievements,
@@ -40885,8 +40895,18 @@ function buildProject(cfg, p, index, snap, hist, warnings) {
     data
   };
 }
+function maintainedRepos(cfg, snap) {
+  return cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
+}
+function historyExtras(cfg, snap) {
+  const repos = maintainedRepos(cfg, snap);
+  return {
+    "maint:contributors": distinctContributors(repos).length,
+    "maint:third_party_prs": repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0)
+  };
+}
 function buildMaintainer(cfg, snap, hist) {
-  const repos = cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
+  const repos = maintainedRepos(cfg, snap);
   if (!repos.length)
     return null;
   const thirdParty = repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0);
@@ -40894,8 +40914,8 @@ function buildMaintainer(cfg, snap, hist) {
   const metrics = [
     view("PR reviews", snap.user.reviewsLifetime, formatDelta(delta(hist, "user:reviews", TREND_DAYS), TREND_DAYS)),
     view("Reviews · 12 mo", snap.user.reviewsLastYear),
-    view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "agg:third_party_prs", TREND_DAYS), TREND_DAYS)),
-    view("Contributors", people, formatDelta(delta(hist, "agg:contributors", TREND_DAYS), TREND_DAYS))
+    view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "maint:third_party_prs", TREND_DAYS), TREND_DAYS)),
+    view("Contributors", people, formatDelta(delta(hist, "maint:contributors", TREND_DAYS), TREND_DAYS))
   ];
   const data = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).filter((r) => r.contributors > 0).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
   return {
@@ -41733,7 +41753,7 @@ async function run(o = {}) {
   const history = JSON.parse(await readBranchFile(cwd, branch, `${OUTPUT_DIR}/history.json`) ?? "[]");
   const previous = JSON.parse(await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`) ?? "null");
   const { snapshot, warnings } = await collectSnapshot(cfg, gh, login, { ...previous ? { previous } : {}, ...o.fetch ? { fetch: o.fetch } : {}, ...o.now ? { now: o.now } : {} });
-  const nextHistory = appendSnapshot(history, snapshot);
+  const nextHistory = appendSnapshot(history, snapshot, historyExtras(cfg, snapshot));
   const built = buildModels(cfg, snapshot, nextHistory);
   warnings.push(...built.warnings);
   const book = await FontBook.load(o.fonts);

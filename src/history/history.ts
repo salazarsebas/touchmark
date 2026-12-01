@@ -41,9 +41,10 @@ export function flatten(s: Snapshot): Record<string, number> {
   return v;
 }
 
-export function appendSnapshot(h: History, s: Snapshot): History {
+/** Adds a snapshot (plus config-dependent series in `extra`) to the history. */
+export function appendSnapshot(h: History, s: Snapshot, extra: Record<string, number> = {}): History {
   const date = s.takenAt.slice(0, 10);
-  const next = h.filter((p) => p.date !== date).concat({ date, values: flatten(s) });
+  const next = h.filter((p) => p.date !== date).concat({ date, values: { ...flatten(s), ...extra } });
   next.sort((a, b) => a.date.localeCompare(b.date));
   const cutoff = Date.parse(date) - (KEEP_DAYS - 1) * DAY;
   return next.filter((p) => Date.parse(p.date) >= cutoff);
@@ -66,4 +67,23 @@ export function delta(h: History, key: string, days: number): number | null {
   const limit = Date.parse(last.date) - days * DAY;
   const base = [...h].reverse().find((p) => Date.parse(p.date) <= limit && key in p.values);
   return base ? current - base.values[key]! : null;
+}
+
+/** Sum of several series' deltas; null unless every series supports an honest delta. */
+export function deltaSum(h: History, keys: string[], days: number): number | null {
+  let total = 0;
+  for (const k of keys) {
+    const d = delta(h, k, days);
+    if (d === null) return null;
+    total += d;
+  }
+  return total;
+}
+
+/** Per-day sum of several series over the last `days` days, using only days where all of them exist. */
+export function seriesSum(h: History, keys: string[], days: number): number[] {
+  const last = h.at(-1);
+  if (!last) return [];
+  const from = Date.parse(last.date) - days * 86_400_000;
+  return h.filter((p) => Date.parse(p.date) >= from && keys.every((k) => k in p.values)).map((p) => keys.reduce((a, k) => a + p.values[k]!, 0));
 }
