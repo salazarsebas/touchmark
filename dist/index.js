@@ -26058,7 +26058,7 @@ var init_dist = __esm(async () => {
 
 // node_modules/wawoff2/build/compress_binding.js
 var require_compress_binding = __commonJS(function(exports, module) {
-  var __dirname = "/Users/sebastiansalazar/Documents/touchmark/node_modules/wawoff2/build";
+  var __dirname = import.meta.dirname;
   var Module = typeof Module !== "undefined" ? Module : {};
   var moduleOverrides = {};
   var key;
@@ -27664,7 +27664,7 @@ var require_compress = __commonJS(function(exports, module) {
 
 // node_modules/wawoff2/build/decompress_binding.js
 var require_decompress_binding = __commonJS(function(exports, module) {
-  var __dirname = "/Users/sebastiansalazar/Documents/touchmark/node_modules/wawoff2/build";
+  var __dirname = import.meta.dirname;
   var Module = typeof Module !== "undefined" ? Module : {};
   var moduleOverrides = {};
   var key;
@@ -33702,7 +33702,7 @@ var require_subset_font = __commonJS(function(exports, module) {
   var loadAndInitializeHarfbuzz = once(async () => {
     const {
       instance: { exports: harfbuzzJsWasm }
-    } = await WebAssembly.instantiate(await readFile(__require.resolve("/Users/sebastiansalazar/Documents/touchmark/node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm")));
+    } = await WebAssembly.instantiate(await readFile((import.meta.dirname + "/harfbuzz-subset.wasm")));
     harfbuzzJsWasm._initialize();
     return harfbuzzJsWasm;
   });
