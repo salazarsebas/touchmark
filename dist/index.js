@@ -41235,7 +41235,7 @@ function sparkline(o) {
   const lastX = xs[xs.length - 1];
   const lastY = ys[ys.length - 1];
   const grad = `${o.id}-fill`;
-  const style = o.animate ? `<style>.${o.id}-line{stroke-dasharray:1;stroke-dashoffset:1;animation:${o.id}-draw 1.4s cubic-bezier(.2,.7,.2,1) .2s forwards}.${o.id}-area,.${o.id}-dot{opacity:0;animation:${o.id}-fade .6s ease 1.2s forwards}@keyframes ${o.id}-draw{to{stroke-dashoffset:0}}@keyframes ${o.id}-fade{to{opacity:1}}@media (prefers-reduced-motion: reduce){.${o.id}-line{animation:none;stroke-dashoffset:0}.${o.id}-area,.${o.id}-dot{animation:none;opacity:1}}</style>` : "";
+  const style = o.animate ? `<style>.${o.id}-line{stroke-dasharray:1;animation:${o.id}-draw 1.4s cubic-bezier(.2,.7,.2,1) .2s backwards}.${o.id}-area,.${o.id}-dot{animation:${o.id}-fade .6s ease 1.2s backwards}@keyframes ${o.id}-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes ${o.id}-fade{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion: reduce){.${o.id}-line,.${o.id}-area,.${o.id}-dot{animation:none}}</style>` : "";
   return style + `<defs><linearGradient id="${grad}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.color}" stop-opacity=".26"/><stop offset="1" stop-color="${o.color}" stop-opacity="0"/></linearGradient></defs>` + `<path class="${o.id}-area" d="${area}" fill="url(#${grad})"/>` + `<polyline class="${o.id}-line" pathLength="1" fill="none" stroke="${o.color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/>` + `<circle class="${o.id}-dot" cx="${n(lastX)}" cy="${n(lastY)}" r="2.6" fill="${o.color}"/>`;
 }
 
@@ -41638,7 +41638,7 @@ function specsheet(book) {
       return out;
     },
     metric({ x, y, w, t, label, value, delta }) {
-      return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${theme.metricHeight - 6}" rx="10" fill="${t.surface}" stroke="${t.border}"/>` + text2(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28 - label.length * 1), { spacing: 1 }) + text2(book, "sans-600", 24, x + 14, y + 50, t.text, value, { spacing: -0.4, cls: "tm-num" }) + (delta ? text2(book, "mono-400", 9.5, x + w - 14, y + 49, t.positive, delta, { anchor: "end" }) : "");
+      return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${theme.metricHeight - 6}" rx="10" fill="${t.surface}" stroke="${t.border}"/>` + text2(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28 - label.length * 1), { spacing: 1 }) + text2(book, "sans-600", 24, x + 14, y + 50, t.text, value, { spacing: -0.4, cls: "tm-num" }) + (delta && book.measure("sans-600", 24, value) + book.measure("mono-400", 9.5, delta) + 16 <= w - 28 ? text2(book, "mono-400", 9.5, x + w - 14, y + 49, t.positive, delta, { anchor: "end" }) : "");
     },
     chip({ x, y, t, text: label }) {
       const w = book.measure("mono-400", 10, label) + 14;

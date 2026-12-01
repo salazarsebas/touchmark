@@ -23,8 +23,9 @@ export function sparkline(o: SparklineOptions): string {
   const lastX = xs[xs.length - 1]!;
   const lastY = ys[ys.length - 1]!;
   const grad = `${o.id}-fill`;
+  // Progressive enhancement: the resting state is fully drawn; keyframes only run where CSS animation is supported.
   const style = o.animate
-    ? `<style>.${o.id}-line{stroke-dasharray:1;stroke-dashoffset:1;animation:${o.id}-draw 1.4s cubic-bezier(.2,.7,.2,1) .2s forwards}.${o.id}-area,.${o.id}-dot{opacity:0;animation:${o.id}-fade .6s ease 1.2s forwards}@keyframes ${o.id}-draw{to{stroke-dashoffset:0}}@keyframes ${o.id}-fade{to{opacity:1}}@media (prefers-reduced-motion: reduce){.${o.id}-line{animation:none;stroke-dashoffset:0}.${o.id}-area,.${o.id}-dot{animation:none;opacity:1}}</style>`
+    ? `<style>.${o.id}-line{stroke-dasharray:1;animation:${o.id}-draw 1.4s cubic-bezier(.2,.7,.2,1) .2s backwards}.${o.id}-area,.${o.id}-dot{animation:${o.id}-fade .6s ease 1.2s backwards}@keyframes ${o.id}-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes ${o.id}-fade{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion: reduce){.${o.id}-line,.${o.id}-area,.${o.id}-dot{animation:none}}</style>`
     : "";
   return (
     style +

@@ -1,0 +1,157 @@
+<div align="center">
+
+# Touchmark
+
+**Verified impact cards for your GitHub profile.**
+
+Every number links back to its source, and the cards are designed for people who decide whether to fund or hire you.
+
+[Quick start](#quick-start) · [Gallery](#gallery) · [How verification works](#how-verification-works) · [Configuration](docs/configuration.md) · [Metric definitions](docs/metrics.md)
+
+</div>
+
+<br/>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-header-dark.svg">
+  <img alt="Example header card: name, role, thesis and four verified metrics" src="docs/gallery/instrument-header-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-project-orbit-dark.svg">
+  <img alt="Example project card with downloads, contributors, forks, stars and a 90 day trend" src="docs/gallery/instrument-project-orbit-light.svg" width="830">
+</picture>
+
+## Why
+
+Most profile widgets show activity: streaks, commit graphs, top languages. A grant committee or a hiring manager learns little from those. What they want to know is whether people use what you build, whether other engineers trust your code, and whether the claims in your README hold up.
+
+Touchmark answers those questions with numbers fetched from GitHub and package registries, then shows where each one came from. Awards and grants, which no API knows about, have to link to public evidence, and they are labelled that way.
+
+It runs as a GitHub Action in your own repository. There is no hosted service to go down or hit a shared rate limit, and nothing to pay for.
+
+## Quick start
+
+**1.** Add a workflow to your profile repository (`<you>/<you>`):
+
+```yaml
+# .github/workflows/touchmark.yml
+name: Touchmark
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: salazarsebas/touchmark@v1
+```
+
+**2.** Add `touchmark.yml` next to your README:
+
+```yaml
+profile:
+  name: Mara Quinn
+  role: Staff Engineer, Open Source
+  thesis: I maintain developer tooling for distributed systems.
+maintained: [maraquinn/orbit]
+projects:
+  - repo: maraquinn/orbit
+    evidence: traction
+    packages: [{ registry: crates, name: orbit-core }]
+```
+
+**3.** Put markers where the cards should appear:
+
+```md
+<!-- touchmark:header --><!-- /touchmark -->
+<!-- touchmark:projects --><!-- /touchmark -->
+<!-- touchmark:maintainer --><!-- /touchmark -->
+<!-- touchmark:footprint --><!-- /touchmark -->
+```
+
+Run the workflow once from the Actions tab. Touchmark commits the SVGs to a `touchmark` branch and fills in the markers. After that it refreshes daily, and it only touches your README when something structural changes.
+
+## Gallery
+
+Each card comes in two themes, with light and dark variants that follow the viewer's GitHub setting.
+
+### Instrument (default)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-maintainer-dark.svg">
+  <img alt="Maintainer card: pull request reviews, third-party pull requests merged and contributors" src="docs/gallery/instrument-maintainer-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-footprint-dark.svg">
+  <img alt="Ecosystem footprint card listing external repositories with merged pull requests" src="docs/gallery/instrument-footprint-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-project-relay-dark.svg">
+  <img alt="Product card with a live status check and an award with linked evidence" src="docs/gallery/instrument-project-relay-light.svg" width="830">
+</picture>
+
+### Specsheet
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/specsheet-project-orbit-dark.svg">
+  <img alt="Specsheet project card with modular metric blocks" src="docs/gallery/specsheet-project-orbit-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/specsheet-stack-dark.svg">
+  <img alt="Specsheet language card weighted by authorship" src="docs/gallery/specsheet-stack-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/specsheet-achievements-dark.svg">
+  <img alt="Specsheet recognition card with evidence links" src="docs/gallery/specsheet-achievements-light.svg" width="830">
+</picture>
+
+<sub>Gallery cards use a fictional demo profile.</sub>
+
+## Components
+
+| Marker | What it shows |
+|---|---|
+| `header` | Name, role, thesis and up to four aggregate metrics. |
+| `projects` or `project-<id>` | One card per project, adapted to its evidence type: traction, recognition or product. |
+| `maintainer` | Reviews, third-party pull requests merged and contributors per repository. |
+| `footprint` | External repositories where your pull requests were merged, ranked by relevance rather than count. |
+| `achievements` | Awards, grants and selections, each tied to a public link. |
+| `stack` | Languages weighted by how much of each repository you actually wrote. |
+
+## How verification works
+
+- **Verified** means the value came from an API on the date printed in the card's footer: GitHub GraphQL and REST, crates.io or npm.
+- **Evidence** means the item came from your config and links to a public page. Touchmark checks the link on every run.
+- Every card is followed by a `Sources:` line in your README, linking to the data behind it. GitHub serves README images through a proxy that disables links inside SVGs, so the links live in Markdown.
+- The exact definition of every metric is in [docs/metrics.md](docs/metrics.md). For example, contributors are counted by GitHub login, without bots or anonymous emails, so each person behind the number can be looked up.
+- Trends never get invented. A delta appears only once there is history to compare against.
+
+## Design notes
+
+- The SVGs are drawn by hand rather than rasterized, so they stay sharp on any screen. A subset of Inter and JetBrains Mono is embedded, which keeps a card at roughly 15 to 40 KB.
+- Text is measured with HarfBuzz using the same fonts that render it. Long names and descriptions get an ellipsis instead of spilling out of the card.
+- Every accent passes WCAG AA contrast in both modes. You choose a theme and an accent; there is no free-form color picker, so the result always looks deliberate.
+- Motion is subtle and plays once. Cards render completely without it and respect `prefers-reduced-motion`.
+
+## FAQ
+
+**Why not a hosted API like other profile cards?** Shared instances go down and burn through one shared rate limit. Running in your repository with your own token avoids both.
+
+**Why a separate `touchmark` branch?** Other tools, such as the popular contribution snake, often force-replace their output branch. Touchmark keeps 400 days of history to compute trends, so it needs a branch nobody else overwrites.
+
+**Does it read private repositories?** No. Touchmark only reports public data, which anyone can check.
+
+**Can I use it without touching my README?** Yes. Set `readme: ""` and reference the SVGs on the `touchmark` branch yourself.
+
+## License
+
+MIT. Fonts: Inter and JetBrains Mono, both under the SIL Open Font License (see `fonts/`).

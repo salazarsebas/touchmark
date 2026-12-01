@@ -1,0 +1,37 @@
+# Metric definitions
+
+Every number on a Touchmark card comes from a public API at the time of the snapshot. Nothing is typed in by hand. This page says exactly what each number counts, so anyone reading a profile can check it.
+
+## Header and maintainer card
+
+**Contributors.** Distinct GitHub logins returned by the REST contributors endpoint (`/repos/{owner}/{repo}/contributors`, default branch, `anon=false`) across the repositories you track (`maintained` plus every project `repo`). Bots (`type: Bot` or a login ending in `[bot]`) and you are excluded. People who only committed with an email that is not linked to a GitHub account are not counted. This is deliberately conservative: every person in the number has a profile you can click.
+
+**Forks** and **stars.** `forkCount` and `stargazerCount` from the GitHub GraphQL API, summed across tracked repositories.
+
+**Merged PRs.** Your lifetime count of merged pull requests, `user.pullRequests(states: MERGED).totalCount`. It includes pull requests to your own repositories.
+
+**PR reviews.** The sum of `totalPullRequestReviewContributions` over one-year windows from the day your account was created until today. "Reviews · 12 mo" is the same figure for the last year.
+
+**Third-party PRs merged.** Merged pull requests in your maintained repositories whose author is neither you nor a known bot (`dependabot`, `renovate`, `github-actions`), counted with GitHub search (`repo:X is:pr is:merged -author:you`).
+
+**Package downloads.** All-time downloads reported by the registry. For crates.io this is `crate.downloads`; for npm it is the sum of the downloads API in 18-month ranges since January 2015.
+
+## Project cards
+
+Project cards use the same definitions, scoped to one repository. **Downloads · 90d** is crates.io `recent_downloads` (90 days); for npm it is **Downloads · 30d** from `downloads/point/last-month`.
+
+## Trends
+
+Touchmark keeps a daily snapshot on the output branch (`touchmark/history.json`, 400 days). A delta such as `▲ 12 · 30d` compares today's value with the newest snapshot that is at least 30 days old. Deltas and sparklines only appear once there are at least 7 snapshots and a point old enough to compare against, so a new install shows plain values instead of a made-up trend.
+
+## Ecosystem footprint
+
+Repositories where you have at least one merged pull request, found with `is:pr is:merged author:you -user:you`. Your own repositories, everything in `maintained` and organizations in `exclude_owners` are left out. Entries in `footprint.pin` come first, then the rest by stars. GitHub search returns at most 1,000 results per query, so Touchmark splits the date range until each part fits.
+
+## Languages
+
+For each repository you own (public, not a fork) plus the ones you maintain or contributed to, every language's byte count is multiplied by your share of commits on the default branch, then summed. Notebooks, markup and build files (Jupyter Notebook, HTML, CSS, SCSS, Less, Makefile, Dockerfile and similar) are ignored because they measure output rather than code you wrote.
+
+## Evidence
+
+Achievements come from your config, so they are labelled **Evidence**, never **Verified**. Each one must link to a public `https://` page. Touchmark checks that the link answers on every run; if it doesn't, the entry loses its check mark and the run logs a warning.

@@ -38,6 +38,22 @@ describe("sparkline", () => {
     expect(s).toContain("@keyframes");
   });
 
+  test("animated sparkline is fully visible when CSS animation does not run", () => {
+    const s = sparkline({ values: [1, 3, 2, 5], w: 200, h: 40, color: "#fff", animate: true, id: "s" });
+    expect(s).not.toMatch(/\.s-(area|dot)\{[^}]*opacity:0/);
+    expect(s).not.toMatch(/\.s-line\{[^}]*stroke-dashoffset:1/);
+    expect(s).toContain("backwards");
+  });
+
+  test("specsheet drops the delta when it would collide with a long value", () => {
+    const theme = getTheme("specsheet", book);
+    const t = tokens("specsheet", "dark", "blue");
+    const out = theme.metric({ x: 0, y: 0, w: 180, t, label: "DOWNLOADS", value: "1,182,000", delta: "▲ 12,634 · 30d" });
+    expect(out).not.toContain("12,634");
+    const fits = theme.metric({ x: 0, y: 0, w: 180, t, label: "FORKS", value: "426", delta: "▲ 39 · 30d" });
+    expect(fits).toContain("▲ 39 · 30d");
+  });
+
   test("static sparkline has no keyframes", () => {
     const s = sparkline({ values: [1, 3, 2, 5], w: 200, h: 40, color: "#fff", animate: false, id: "s" });
     expect(s).not.toContain("@keyframes");

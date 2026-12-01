@@ -1,0 +1,37 @@
+# Touchmark configuration. Full reference: docs/configuration.md
+profile:
+  name: Mara Quinn
+  role: Staff Engineer, Open Source
+  thesis: I maintain developer tooling for distributed systems and help new contributors ship their first production code.
+
+theme: instrument # instrument | specsheet
+accent: blue      # blue | green | amber | violet | rose | lime
+
+# Repositories you maintain. They feed the header and the maintainer card.
+maintained: [maraquinn/orbit, maraquinn/lattice]
+
+# Organizations to leave out of the ecosystem footprint (usually your own).
+exclude_owners: [maraquinn-labs]
+
+footprint:
+  pin: [tokio-rs/tokio]
+
+projects:
+  - repo: maraquinn/orbit
+    name: Orbit
+    evidence: traction
+    packages: [{ registry: crates, name: orbit-core }]
+    stack: [Rust, WASM]
+
+  - name: Relay
+    url: https://relay.example.com
+    description: Hosted event relay with exactly-once delivery for edge workers.
+    evidence: product
+    achievements: [grant]
+
+achievements:
+  - id: grant
+    date: 2026-06
+    title: Open infrastructure grant
+    issuer: Example Foundation
+    evidence: https://example.com/grants/2026
