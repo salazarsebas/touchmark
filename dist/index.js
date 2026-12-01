@@ -40205,7 +40205,7 @@ var projectInput = object({
 });
 var achievement = object({
   id: string2().regex(/^[a-z0-9-]+$/, "use lowercase letters, digits and dashes"),
-  date: exports_coerce.string().regex(/^\d{4}-\d{2}(-\d{2})?$/, "use YYYY-MM or YYYY-MM-DD"),
+  date: exports_coerce.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, "use YYYY, YYYY-MM or YYYY-MM-DD"),
   title: text,
   issuer: text,
   evidence: httpsUrl,
@@ -40741,6 +40741,8 @@ function roundForAlt(v) {
 }
 function formatMonth(date) {
   const [y, m] = date.split("-");
+  if (!m)
+    return y ?? date;
   const names = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   return `${names[Number(m) - 1] ?? ""} ${y}`;
 }

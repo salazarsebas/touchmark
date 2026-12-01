@@ -18,6 +18,7 @@ export function roundForAlt(v: number): string {
 
 export function formatMonth(date: string): string {
   const [y, m] = date.split("-");
+  if (!m) return y ?? date;
   const names = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
   return `${names[Number(m) - 1] ?? ""} ${y}`;
 }

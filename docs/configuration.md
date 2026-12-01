@@ -45,7 +45,7 @@ Available metrics: `stars`, `forks`, `contributors`, `merged_prs`, `releases`, `
 ```yaml
 achievements:
   - id: scf-44
-    date: 2026-05            # YYYY-MM or YYYY-MM-DD
+    date: 2026-05            # YYYY, YYYY-MM or YYYY-MM-DD; use only the precision you can back up
     title: Community Fund award
     issuer: Example Foundation
     evidence: https://example.org/announcement   # required, https only

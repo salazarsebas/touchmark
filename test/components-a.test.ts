@@ -35,6 +35,15 @@ describe("roundForAlt", () => {
   });
 });
 
+describe("formatMonth", () => {
+  test("handles year, month and day precision", async () => {
+    const { formatMonth } = await import("../src/model/format");
+    expect(formatMonth("2026")).toBe("2026");
+    expect(formatMonth("2026-05")).toBe("MAY 2026");
+    expect(formatMonth("2026-03-14")).toBe("MAR 2026");
+  });
+});
+
 describe("header", () => {
   test("shows the four chosen metrics with exact values", async () => {
     const svg = await render("header");

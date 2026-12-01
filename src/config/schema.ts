@@ -42,7 +42,7 @@ const projectInput = z
 const achievement = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/, "use lowercase letters, digits and dashes"),
-    date: z.coerce.string().regex(/^\d{4}-\d{2}(-\d{2})?$/, "use YYYY-MM or YYYY-MM-DD"),
+    date: z.coerce.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, "use YYYY, YYYY-MM or YYYY-MM-DD"),
     title: text,
     issuer: text,
     evidence: httpsUrl,

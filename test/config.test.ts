@@ -66,6 +66,11 @@ describe("config", () => {
     expect(errorOf(minimal + "achievements: [{ id: x, date: 'Jan 2026', title: T, issuer: I, evidence: 'https://x.org' }]")).toContain("achievements.0.date");
   });
 
+  test("accepts a year-only achievement date", () => {
+    const c = parseConfig(minimal + "achievements: [{ id: x, date: 2026, title: T, issuer: I, evidence: 'https://x.org' }]");
+    expect(c.achievements[0]!.date).toBe("2026");
+  });
+
   test("rejects unknown keys", () => {
     expect(errorOf(minimal + "projects: [{ repo: a/b, evidence: traction, metric: [stars] }]")).toContain("metric");
   });
