@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: touchmark
+  cancel-in-progress: false
+
 jobs:
   cards:
     runs-on: ubuntu-latest

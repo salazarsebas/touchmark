@@ -34522,6 +34522,9 @@ var ExitCode;
   ExitCode[ExitCode["Success"] = 0] = "Success";
   ExitCode[ExitCode["Failure"] = 1] = "Failure";
 })(ExitCode || (ExitCode = {}));
+function setSecret(secret) {
+  issueCommand("add-mask", {}, secret);
+}
 function getInput(name, options) {
   const val = process.env[`INPUT_${name.replace(/ /g, "_").toUpperCase()}`] || "";
   if (options && options.required && !val) {
@@ -41030,6 +41033,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 var BOT = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"];
 var OUTPUT_DIR = "touchmark";
+var ATTEMPTS = 3;
+var HEADER_KEY = "http.https://github.com/.extraheader";
+function gitAuthArgs(token) {
+  if (!token)
+    return [];
+  const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+  return ["-c", `${HEADER_KEY}=`, "-c", `${HEADER_KEY}=AUTHORIZATION: basic ${basic}`];
+}
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
@@ -41040,45 +41051,70 @@ function tryGit(cwd, args) {
     return null;
   }
 }
-function fetchBranch(cwd, branch) {
-  return tryGit(cwd, ["fetch", "--quiet", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]) !== null;
+function fetchBranch(cwd, branch, auth) {
+  return tryGit(cwd, [...auth, "fetch", "--quiet", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`]) !== null;
 }
-async function readBranchFile(cwd, branch, path) {
-  if (!fetchBranch(cwd, branch))
+async function readBranchFile(cwd, branch, path, token = "") {
+  const auth = gitAuthArgs(token);
+  const heads = tryGit(cwd, [...auth, "ls-remote", "--heads", "origin", `refs/heads/${branch}`]);
+  if (heads === null)
+    throw new Error(`Could not reach the remote to read ${branch}:${path}; stopping so existing history is not overwritten.`);
+  if (heads === "")
     return null;
+  if (!fetchBranch(cwd, branch, auth))
+    throw new Error(`Could not fetch ${branch}; stopping so existing history is not overwritten.`);
   return tryGit(cwd, ["show", `origin/${branch}:${path}`]);
 }
 async function publishFiles(o) {
-  const tmp = mkdtempSync(join(tmpdir(), "touchmark-"));
-  const exists = fetchBranch(o.cwd, o.branch);
-  try {
-    if (exists) {
-      git(o.cwd, ["worktree", "add", "--quiet", "--detach", tmp, `origin/${o.branch}`]);
-    } else {
-      git(o.cwd, ["worktree", "add", "--quiet", "--detach", tmp]);
-      git(tmp, ["checkout", "--quiet", "--orphan", o.branch]);
-      git(tmp, ["rm", "-rf", "--quiet", "--ignore-unmatch", "."]);
+  const auth = gitAuthArgs(o.token ?? "");
+  let lastError;
+  for (let attempt = 1;attempt <= ATTEMPTS; attempt++) {
+    const tmp = mkdtempSync(join(tmpdir(), "touchmark-"));
+    try {
+      if (fetchBranch(o.cwd, o.branch, auth)) {
+        git(o.cwd, ["worktree", "add", "--quiet", "--detach", tmp, `origin/${o.branch}`]);
+      } else {
+        git(o.cwd, ["worktree", "add", "--quiet", "--detach", tmp]);
+        git(tmp, ["checkout", "--quiet", "--orphan", o.branch]);
+        git(tmp, ["rm", "-rf", "--quiet", "--ignore-unmatch", "."]);
+      }
+      for (const [path, content] of Object.entries(o.files)) {
+        const full = join(tmp, OUTPUT_DIR, path);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(full, content);
+      }
+      git(tmp, ["add", OUTPUT_DIR]);
+      if (tryGit(tmp, ["diff", "--cached", "--quiet"]) !== null)
+        return false;
+      git(tmp, [...BOT, "commit", "--quiet", "-m", o.message]);
+      try {
+        git(tmp, [...auth, "push", "--quiet", "origin", `HEAD:refs/heads/${o.branch}`]);
+        return true;
+      } catch (e) {
+        lastError = e;
+      }
+    } finally {
+      tryGit(o.cwd, ["worktree", "remove", "--force", tmp]);
+      rmSync(tmp, { recursive: true, force: true });
     }
-    for (const [path, content] of Object.entries(o.files)) {
-      const full = join(tmp, OUTPUT_DIR, path);
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, content);
-    }
-    git(tmp, ["add", OUTPUT_DIR]);
-    if (tryGit(tmp, ["diff", "--cached", "--quiet"]) !== null)
-      return false;
-    git(tmp, [...BOT, "commit", "--quiet", "-m", o.message]);
-    git(tmp, ["push", "--quiet", "origin", `HEAD:refs/heads/${o.branch}`]);
-    return true;
-  } finally {
-    tryGit(o.cwd, ["worktree", "remove", "--force", tmp]);
-    rmSync(tmp, { recursive: true, force: true });
   }
+  throw new Error(`Could not push ${o.branch} after ${ATTEMPTS} attempts: ${lastError?.message ?? lastError}`);
 }
-function commitFile(cwd, path, message, ref) {
+function commitFile(cwd, path, message, ref, token = "") {
+  const auth = gitAuthArgs(token);
   git(cwd, ["add", path]);
   git(cwd, [...BOT, "commit", "--quiet", "-m", message]);
-  git(cwd, ["push", "--quiet", "origin", `HEAD:refs/heads/${ref}`]);
+  let lastError;
+  for (let attempt = 1;attempt <= ATTEMPTS; attempt++) {
+    try {
+      git(cwd, [...auth, "push", "--quiet", "origin", `HEAD:refs/heads/${ref}`]);
+      return;
+    } catch (e) {
+      lastError = e;
+      git(cwd, [...auth, ...BOT, "pull", "--quiet", "--rebase", "origin", ref]);
+    }
+  }
+  throw new Error(`Could not push ${path} to ${ref} after ${ATTEMPTS} attempts: ${lastError?.message ?? lastError}`);
 }
 
 // src/render/svg.ts
@@ -41781,10 +41817,11 @@ async function run(o = {}) {
     throw new Error("GITHUB_REPOSITORY is not set; Touchmark must run inside GitHub Actions.");
   if (!token)
     throw new Error("No token available. Pass `token: ${{ secrets.GITHUB_TOKEN }}` to the action.");
+  setSecret(Buffer.from(`x-access-token:${token}`).toString("base64"));
   const cfg = loadConfig(join2(cwd, input(o, "config", "touchmark.yml")));
   const gh = new GitHub(token, o.fetch ? { fetch: o.fetch } : {});
-  const history = JSON.parse(await readBranchFile(cwd, branch, `${OUTPUT_DIR}/history.json`) ?? "[]");
-  const previous = JSON.parse(await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`) ?? "null");
+  const history = JSON.parse(await readBranchFile(cwd, branch, `${OUTPUT_DIR}/history.json`, token) ?? "[]");
+  const previous = JSON.parse(await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`, token) ?? "null");
   const { snapshot, warnings } = await collectSnapshot(cfg, gh, login, { ...previous ? { previous } : {}, ...o.fetch ? { fetch: o.fetch } : {}, ...o.now ? { now: o.now } : {} });
   const nextHistory = appendSnapshot(history, snapshot, historyExtras(cfg, snapshot));
   const built = buildModels(cfg, snapshot, nextHistory);
@@ -41799,7 +41836,7 @@ async function run(o = {}) {
 `;
   files["snapshot.json"] = `${JSON.stringify(snapshot)}
 `;
-  const published = await publishFiles({ branch, files, message: `chore: update touchmark cards ${snapshotDate}`, cwd });
+  const published = await publishFiles({ branch, files, message: `chore: update touchmark cards ${snapshotDate}`, cwd, token });
   let readmeChanged = false;
   if (readmePath) {
     const full = join2(cwd, readmePath);
@@ -41816,9 +41853,12 @@ async function run(o = {}) {
         warnings.push(`README has markers for unknown components: ${r.unknown.join(", ")}.`);
       if (r.missing.length)
         info(`Components without a README marker: ${r.missing.join(", ")}. Add <!-- touchmark:<name> --><!-- /touchmark --> to place them.`);
-      if (r.changed) {
+      const onBranch = env.GITHUB_REF_TYPE === "branch" && env.GITHUB_EVENT_NAME !== "pull_request" && env.GITHUB_EVENT_NAME !== "pull_request_target";
+      if (r.changed && !onBranch) {
+        warnings.push(`README changes are only committed on branch runs (schedule, push or workflow_dispatch); this was a ${env.GITHUB_EVENT_NAME ?? "unknown"} run on ${env.GITHUB_REF_NAME ?? "an unknown ref"}. Cards were still published.`);
+      } else if (r.changed) {
         writeFileSync2(full, r.text);
-        commitFile(cwd, readmePath, "docs: update touchmark cards in readme", env.GITHUB_REF_NAME ?? "main");
+        commitFile(cwd, readmePath, "docs: update touchmark cards in readme", env.GITHUB_REF_NAME ?? "main", token);
         readmeChanged = true;
       }
     }

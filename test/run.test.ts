@@ -46,7 +46,7 @@ function github() {
   ]);
 }
 
-const env = () => ({ GITHUB_WORKSPACE: work, GITHUB_REPOSITORY: "ada/ada", GITHUB_REPOSITORY_OWNER: "ada", GITHUB_REF_NAME: "main" });
+const env = (extra: Record<string, string> = {}) => ({ GITHUB_WORKSPACE: work, GITHUB_REPOSITORY: "ada/ada", GITHUB_REPOSITORY_OWNER: "ada", GITHUB_REF_NAME: "main", GITHUB_REF_TYPE: "branch", GITHUB_EVENT_NAME: "schedule", ...extra });
 const inputs = { config: "touchmark.yml", output_branch: "touchmark", readme: "README.md", token: "t" };
 const fonts = new URL("../fonts/", import.meta.url);
 
@@ -100,5 +100,13 @@ describe("run", () => {
     expect(again.readmeChanged).toBe(false);
     git(work, "fetch", "origin");
     expect(JSON.parse(git(work, "show", "origin/touchmark:touchmark/history.json")).length).toBe(1);
+  }, 60_000);
+
+  test("pull_request runs publish cards but never push the README", async () => {
+    writeFileSync(join(work, "README.md"), readFileSync(join(work, "README.md"), "utf8") + "\n<!-- touchmark:maintainer -->\n<!-- /touchmark -->\n");
+    const r = await run({ inputs, fonts, env: env({ GITHUB_EVENT_NAME: "pull_request", GITHUB_REF_NAME: "7/merge" }), fetch: github().impl, now: new Date("2026-12-02T06:00:00Z") });
+    expect(r.readmeChanged).toBe(false);
+    expect(r.warnings.some((w) => w.includes("pull_request"))).toBe(true);
+    expect(git(root, "--git-dir", origin, "branch", "--list", "7/merge")).toBe("");
   }, 60_000);
 });

@@ -43,6 +43,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: touchmark
 jobs:
   cards:
     runs-on: ubuntu-latest

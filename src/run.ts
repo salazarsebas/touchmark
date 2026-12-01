@@ -44,11 +44,12 @@ export async function run(o: RunOptions = {}): Promise<RunResult> {
   if (!login || !repo) throw new Error("GITHUB_REPOSITORY is not set; Touchmark must run inside GitHub Actions.");
   if (!token) throw new Error("No token available. Pass `token: ${{ secrets.GITHUB_TOKEN }}` to the action.");
 
+  core.setSecret(Buffer.from(`x-access-token:${token}`).toString("base64"));
   const cfg = loadConfig(join(cwd, input(o, "config", "touchmark.yml")));
   const gh = new GitHub(token, o.fetch ? { fetch: o.fetch } : {});
 
-  const history = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/history.json`)) ?? "[]") as History;
-  const previous = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`)) ?? "null") as Snapshot | null;
+  const history = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/history.json`, token)) ?? "[]") as History;
+  const previous = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`, token)) ?? "null") as Snapshot | null;
 
   const { snapshot, warnings } = await collectSnapshot(cfg, gh, login, { ...(previous ? { previous } : {}), ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.now ? { now: o.now } : {}) });
   const nextHistory = appendSnapshot(history, snapshot, historyExtras(cfg, snapshot));
@@ -64,7 +65,7 @@ export async function run(o: RunOptions = {}): Promise<RunResult> {
   files["history.json"] = `${JSON.stringify(nextHistory)}\n`;
   files["snapshot.json"] = `${JSON.stringify(snapshot)}\n`;
 
-  const published = await publishFiles({ branch, files, message: `chore: update touchmark cards ${snapshotDate}`, cwd });
+  const published = await publishFiles({ branch, files, message: `chore: update touchmark cards ${snapshotDate}`, cwd, token });
 
   let readmeChanged = false;
   if (readmePath) {
@@ -80,9 +81,12 @@ export async function run(o: RunOptions = {}): Promise<RunResult> {
       const r = applyBlocks(current, buildBlocks(built.models, base));
       if (r.unknown.length) warnings.push(`README has markers for unknown components: ${r.unknown.join(", ")}.`);
       if (r.missing.length) core.info(`Components without a README marker: ${r.missing.join(", ")}. Add <!-- touchmark:<name> --><!-- /touchmark --> to place them.`);
-      if (r.changed) {
+      const onBranch = env.GITHUB_REF_TYPE === "branch" && env.GITHUB_EVENT_NAME !== "pull_request" && env.GITHUB_EVENT_NAME !== "pull_request_target";
+      if (r.changed && !onBranch) {
+        warnings.push(`README changes are only committed on branch runs (schedule, push or workflow_dispatch); this was a ${env.GITHUB_EVENT_NAME ?? "unknown"} run on ${env.GITHUB_REF_NAME ?? "an unknown ref"}. Cards were still published.`);
+      } else if (r.changed) {
         writeFileSync(full, r.text);
-        commitFile(cwd, readmePath, "docs: update touchmark cards in readme", env.GITHUB_REF_NAME ?? "main");
+        commitFile(cwd, readmePath, "docs: update touchmark cards in readme", env.GITHUB_REF_NAME ?? "main", token);
         readmeChanged = true;
       }
     }
