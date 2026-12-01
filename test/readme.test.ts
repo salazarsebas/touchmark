@@ -65,4 +65,19 @@ describe("applyBlocks", () => {
     expect(r.unknown).toEqual(["nope"]);
     expect(r.text).toBe(readme);
   });
+
+  test("an unclosed marker never swallows the next block or user text", () => {
+    const readme = "<!-- touchmark:header -->\nMy own paragraph.\n\n<!-- touchmark:project-a -->\nold\n<!-- /touchmark -->\n";
+    const r = applyBlocks(readme, blocks);
+    expect(r.text).toContain("My own paragraph.");
+    expect(r.text).toContain("<!-- touchmark:header -->");
+    expect(r.text).toContain("project-a-light.svg");
+    expect(r.unclosed).toEqual(["header"]);
+  });
+
+  test("markers with unsupported syntax are reported", () => {
+    const r = applyBlocks("<!-- touchmark:project:cougr -->\n<!-- /touchmark -->", blocks);
+    expect(r.invalid).toEqual(["<!-- touchmark:project:cougr -->"]);
+    expect(r.changed).toBe(false);
+  });
 });

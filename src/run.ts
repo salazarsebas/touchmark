@@ -79,7 +79,10 @@ export async function run(o: RunOptions = {}): Promise<RunResult> {
     if (current !== null) {
       const base = `https://raw.githubusercontent.com/${repo}/${branch}/${OUTPUT_DIR}`;
       const r = applyBlocks(current, buildBlocks(built.models, base));
+      if (!r.hasMarkers) warnings.push(`${readmePath} has no touchmark markers, so it was left unchanged. Add <!-- touchmark:header --><!-- /touchmark --> where a card should appear.`);
       if (r.unknown.length) warnings.push(`README has markers for unknown components: ${r.unknown.join(", ")}.`);
+      if (r.unclosed.length) warnings.push(`README markers without a closing <!-- /touchmark -->: ${r.unclosed.join(", ")}. They were left untouched.`);
+      if (r.invalid.length) warnings.push(`README markers with unsupported syntax: ${r.invalid.join(", ")}. Use lowercase names with dashes, for example <!-- touchmark:project-cougr -->.`);
       if (r.missing.length) core.info(`Components without a README marker: ${r.missing.join(", ")}. Add <!-- touchmark:<name> --><!-- /touchmark --> to place them.`);
       const onBranch = env.GITHUB_REF_TYPE === "branch" && env.GITHUB_EVENT_NAME !== "pull_request" && env.GITHUB_EVENT_NAME !== "pull_request_target";
       if (r.changed && !onBranch) {

@@ -1,7 +1,10 @@
 import type { ComponentModel } from "../model/models";
 import { esc } from "../render/svg";
 
-const MARKER = /<!-- touchmark:([a-z0-9-]+) -->([\s\S]*?)<!-- \/touchmark -->/g;
+// The body may not contain another opening marker, so an unclosed marker can never swallow the next block.
+const MARKER = /<!-- touchmark:([a-z0-9-]+) -->((?:(?!<!-- touchmark:)[\s\S])*?)<!-- \/touchmark -->/g;
+const ANY_OPEN = /<!-- touchmark:[^>]*?-->/g;
+const VALID_OPEN = /^<!-- touchmark:([a-z0-9-]+) -->$/;
 
 export function buildBlock(m: ComponentModel, base: string): string {
   const picture =
@@ -25,6 +28,12 @@ export interface ApplyResult {
   missing: string[];
   /** Markers in the README with no generated component. */
   unknown: string[];
+  /** Opening markers with no matching closing marker. */
+  unclosed: string[];
+  /** Comments that look like markers but use unsupported syntax. */
+  invalid: string[];
+  /** Whether the README contains any touchmark marker at all. */
+  hasMarkers: boolean;
 }
 
 export function applyBlocks(readme: string, blocks: Record<string, string>): ApplyResult {
@@ -46,5 +55,9 @@ export function applyBlocks(readme: string, blocks: Record<string, string>): App
     }
     return `<!-- touchmark:${key} -->\n${content}\n<!-- /touchmark -->`;
   });
-  return { text, changed: text !== readme, missing: Object.keys(blocks).filter((k) => !used.has(k)), unknown };
+  const opens = readme.match(ANY_OPEN) ?? [];
+  const invalid = opens.filter((m) => !VALID_OPEN.test(m));
+  const closed = new Set([...readme.matchAll(MARKER)].map((m) => m.index));
+  const unclosed = [...readme.matchAll(/<!-- touchmark:([a-z0-9-]+) -->/g)].filter((m) => !closed.has(m.index)).map((m) => m[1]!);
+  return { text, changed: text !== readme, missing: Object.keys(blocks).filter((k) => !used.has(k)), unknown, unclosed, invalid, hasMarkers: opens.length > 0 };
 }

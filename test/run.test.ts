@@ -109,4 +109,11 @@ describe("run", () => {
     expect(r.warnings.some((w) => w.includes("pull_request"))).toBe(true);
     expect(git(root, "--git-dir", origin, "branch", "--list", "7/merge")).toBe("");
   }, 60_000);
+
+  test("a README without any markers produces a warning", async () => {
+    writeFileSync(join(work, "README.md"), "# Plain readme\n");
+    const r = await run({ inputs, fonts, env: env(), fetch: github().impl, now: new Date("2026-12-03T06:00:00Z") });
+    expect(r.readmeChanged).toBe(false);
+    expect(r.warnings.some((w) => w.includes("no touchmark markers"))).toBe(true);
+  }, 60_000);
 });

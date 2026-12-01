@@ -41148,7 +41148,9 @@ function text2(book, face, size, x, y, fill, content, o = {}) {
 }
 
 // src/output/readme.ts
-var MARKER = /<!-- touchmark:([a-z0-9-]+) -->([\s\S]*?)<!-- \/touchmark -->/g;
+var MARKER = /<!-- touchmark:([a-z0-9-]+) -->((?:(?!<!-- touchmark:)[\s\S])*?)<!-- \/touchmark -->/g;
+var ANY_OPEN = /<!-- touchmark:[^>]*?-->/g;
+var VALID_OPEN = /^<!-- touchmark:([a-z0-9-]+) -->$/;
 function buildBlock(m, base) {
   const picture = `<picture>
 ` + `  <source media="(prefers-color-scheme: dark)" srcset="${base}/${m.key}-dark.svg">
@@ -41188,7 +41190,11 @@ function applyBlocks(readme, blocks) {
 ${content}
 <!-- /touchmark -->`;
   });
-  return { text, changed: text !== readme, missing: Object.keys(blocks).filter((k) => !used.has(k)), unknown };
+  const opens = readme.match(ANY_OPEN) ?? [];
+  const invalid = opens.filter((m) => !VALID_OPEN.test(m));
+  const closed = new Set([...readme.matchAll(MARKER)].map((m) => m.index));
+  const unclosed = [...readme.matchAll(/<!-- touchmark:([a-z0-9-]+) -->/g)].filter((m) => !closed.has(m.index)).map((m) => m[1]);
+  return { text, changed: text !== readme, missing: Object.keys(blocks).filter((k) => !used.has(k)), unknown, unclosed, invalid, hasMarkers: opens.length > 0 };
 }
 
 // src/run.ts
@@ -41849,8 +41855,14 @@ async function run(o = {}) {
     if (current !== null) {
       const base = `https://raw.githubusercontent.com/${repo}/${branch}/${OUTPUT_DIR}`;
       const r = applyBlocks(current, buildBlocks(built.models, base));
+      if (!r.hasMarkers)
+        warnings.push(`${readmePath} has no touchmark markers, so it was left unchanged. Add <!-- touchmark:header --><!-- /touchmark --> where a card should appear.`);
       if (r.unknown.length)
         warnings.push(`README has markers for unknown components: ${r.unknown.join(", ")}.`);
+      if (r.unclosed.length)
+        warnings.push(`README markers without a closing <!-- /touchmark -->: ${r.unclosed.join(", ")}. They were left untouched.`);
+      if (r.invalid.length)
+        warnings.push(`README markers with unsupported syntax: ${r.invalid.join(", ")}. Use lowercase names with dashes, for example <!-- touchmark:project-cougr -->.`);
       if (r.missing.length)
         info(`Components without a README marker: ${r.missing.join(", ")}. Add <!-- touchmark:<name> --><!-- /touchmark --> to place them.`);
       const onBranch = env.GITHUB_REF_TYPE === "branch" && env.GITHUB_EVENT_NAME !== "pull_request" && env.GITHUB_EVENT_NAME !== "pull_request_target";
