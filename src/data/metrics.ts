@@ -1,0 +1,83 @@
+import type { GitHub } from "./github";
+import type { RepoStats, UserStats } from "./types";
+
+const BOT_AUTHORS = ["app/dependabot", "app/renovate", "app/github-actions"];
+
+export function isBot(login: string, type?: string): boolean {
+  return type === "Bot" || login.endsWith("[bot]");
+}
+
+interface RepoQuery {
+  repository: { nameWithOwner: string; url: string; description: string | null; stargazerCount: number; forkCount: number; releases: { totalCount: number } };
+  merged: { issueCount: number };
+  thirdParty: { issueCount: number };
+}
+
+export async function fetchRepo(gh: GitHub, fullName: string, login: string): Promise<RepoStats> {
+  const [owner, name] = fullName.split("/") as [string, string];
+  const notBots = BOT_AUTHORS.map((b) => `-author:${b}`).join(" ");
+  const data = await gh.graphql<RepoQuery>(
+    `query($owner: String!, $name: String!, $merged: String!, $thirdParty: String!) {
+      repository(owner: $owner, name: $name) { nameWithOwner url description stargazerCount forkCount releases { totalCount } }
+      merged: search(type: ISSUE, query: $merged, first: 0) { issueCount }
+      thirdParty: search(type: ISSUE, query: $thirdParty, first: 0) { issueCount }
+    }`,
+    { owner, name, merged: `repo:${fullName} is:pr is:merged`, thirdParty: `repo:${fullName} is:pr is:merged -author:${login} ${notBots}` },
+  );
+  const canonical = data.repository.nameWithOwner;
+  const people = await gh.restPaged<{ login: string; type?: string }>(`/repos/${canonical}/contributors?per_page=100&anon=false`);
+  const self = login.toLowerCase();
+  return {
+    fullName: canonical,
+    url: data.repository.url,
+    description: data.repository.description ?? "",
+    stars: data.repository.stargazerCount,
+    forks: data.repository.forkCount,
+    releases: data.repository.releases.totalCount,
+    contributors: people.filter((p) => p.login && !isBot(p.login, p.type) && p.login.toLowerCase() !== self).map((p) => p.login),
+    mergedPrs: data.merged.issueCount,
+    thirdPartyMergedPrs: data.thirdParty.issueCount,
+  };
+}
+
+export function distinctContributors(repos: RepoStats[]): string[] {
+  const seen = new Map<string, string>();
+  for (const r of repos) for (const c of r.contributors) if (!seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c);
+  return [...seen.values()];
+}
+
+/** Year-long windows from account creation to `now` (GitHub caps contributionsCollection at one year). */
+export function yearWindows(createdAt: string, now: Date): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  let from = new Date(createdAt);
+  while (from < now) {
+    const to = new Date(from);
+    to.setUTCFullYear(to.getUTCFullYear() + 1);
+    const end = to < now ? to : now;
+    out.push({ from: from.toISOString(), to: end.toISOString() });
+    from = end;
+  }
+  return out;
+}
+
+export async function fetchUser(gh: GitHub, login: string, now = new Date()): Promise<UserStats> {
+  const base = await gh.graphql<{ user: { login: string; name: string | null; createdAt: string; pullRequests: { totalCount: number } } }>(
+    `query($login: String!) { user(login: $login) { login name createdAt pullRequests(states: MERGED) { totalCount } } }`,
+    { login },
+  );
+  const windows = yearWindows(base.user.createdAt, now);
+  const aliases = windows.map((w, i) => `y${i}: contributionsCollection(from: "${w.from}", to: "${w.to}") { totalPullRequestReviewContributions }`).join("\n");
+  const reviews = await gh.graphql<{ user: Record<string, { totalPullRequestReviewContributions: number }> }>(
+    `query($login: String!) { user(login: $login) { ${aliases}\n last: contributionsCollection { totalPullRequestReviewContributions } } }`,
+    { login },
+  );
+  const lifetime = windows.reduce((sum, _, i) => sum + (reviews.user[`y${i}`]?.totalPullRequestReviewContributions ?? 0), 0);
+  return {
+    login: base.user.login,
+    name: base.user.name ?? base.user.login,
+    createdAt: base.user.createdAt,
+    mergedPrs: base.user.pullRequests.totalCount,
+    reviewsLifetime: lifetime,
+    reviewsLastYear: reviews.user.last?.totalPullRequestReviewContributions ?? 0,
+  };
+}
