@@ -29,19 +29,20 @@ export function instrument(book: FontBook): Theme {
         `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${r}" fill="none" stroke="${t.border}"/>` +
         tick(10, 10, 1, 1) + tick(width - 10, 10, -1, 1) + tick(10, height - 10, 1, -1) + tick(width - 10, height - 10, -1, -1) +
         body +
-        text(book, "mono-400", 9.5, theme.padding, fy, t.muted, footer.left, { spacing: 0.4 }) +
+        text(book, "mono-400", 9.5, theme.padding, fy, t.muted, fitText(book, "mono-400", 9.5, footer.left, width - theme.padding * 2 - measureSpaced(book, "mono-400", 9.5, footer.right, 0.4) - 24, 0.4), { spacing: 0.4 }) +
         text(book, "mono-400", 9.5, width - theme.padding, fy, t.muted, footer.right, { spacing: 0.4, anchor: "end" }) +
         `</svg>`
       );
     },
-    eyebrow({ x, y, t, text: label, verified, evidence, right }) {
-      let out = text(book, "mono-400", LABEL + 0.5, x, y, t.muted, label.toUpperCase(), { spacing: LABEL_SPACING });
-      if ((verified || evidence) && right !== undefined) {
-        const tag = verified ? "VERIFIED SOURCE" : "EVIDENCE";
-        const w = measureSpaced(book, "mono-400", LABEL + 0.5, tag, LABEL_SPACING);
+    eyebrow({ x, y, t, text: label, verified, evidence, right, maxWidth }) {
+      const tag = verified ? "VERIFIED SOURCE" : evidence ? "EVIDENCE" : "";
+      const tagW = tag && right !== undefined ? measureSpaced(book, "mono-400", LABEL + 0.5, tag, LABEL_SPACING) : 0;
+      const room = Math.min(maxWidth ?? Infinity, right !== undefined ? right - x - (tagW ? tagW + 40 : 0) : Infinity);
+      let out = text(book, "mono-400", LABEL + 0.5, x, y, t.muted, fitText(book, "mono-400", LABEL + 0.5, label.toUpperCase(), room, LABEL_SPACING), { spacing: LABEL_SPACING });
+      if (tag && right !== undefined) {
         out +=
-          `<circle cx="${n(right - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.accent}" fill-opacity=".18" class="tm-pulse"/>` +
-          `<circle cx="${n(right - w - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.accent}"/>` +
+          `<circle cx="${n(right - tagW - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.accent}" fill-opacity=".18" class="tm-pulse"/>` +
+          `<circle cx="${n(right - tagW - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.accent}"/>` +
           text(book, "mono-400", LABEL + 0.5, right, y, t.accent, tag, { spacing: LABEL_SPACING, anchor: "end" });
       }
       return out;
@@ -50,9 +51,9 @@ export function instrument(book: FontBook): Theme {
       const ix = first ? x : x + 18;
       return (
         (first ? "" : `<line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y + theme.metricHeight - 8)}" stroke="${t.border}"/>`) +
-        text(book, "mono-400", LABEL, ix, y + 16, t.muted, fitText(book, "mono-400", LABEL, label.toUpperCase(), w - (ix - x) - 12 - label.length), { spacing: 1 }) +
+        text(book, "mono-400", LABEL, ix, y + 16, t.muted, fitText(book, "mono-400", LABEL, label.toUpperCase(), w - (ix - x) - 12, 1), { spacing: 1 }) +
         text(book, "sans-500", 27, ix, y + 48, t.text, value, { spacing: -0.5, cls: "tm-num" }) +
-        (delta ? text(book, "mono-400", 10, ix, y + 64, t.positive, delta) : "")
+        (delta ? text(book, "mono-400", 10, ix, y + 64, delta.startsWith("▼") ? t.muted : t.positive, delta) : "")
       );
     },
     chip({ x, y, t, text: label }) {

@@ -8,6 +8,10 @@ import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, WID
 const SPARK_W = 230;
 const SPARK_H = 56;
 
+function statusWidth(d: ProjectData, ctx: RenderContext): number {
+  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, `LIVE · ${d.host.toUpperCase()}`, 1.1) + 20 : 0;
+}
+
 function statusTag(d: ProjectData, ctx: RenderContext, x: number, y: number): string {
   const { t, book } = ctx;
   if (!d.live || !d.host) return "";
@@ -35,7 +39,8 @@ function renderInstrument(m: ComponentModel, d: ProjectData, ctx: RenderContext)
   const right = WIDTH - P;
   const hasSpark = d.spark.length >= 2;
   let y = 40;
-  let body = theme.eyebrow({ x: P, y, t, text: eyebrowText(d), verified: d.evidence === "traction", evidence: d.evidence === "recognition" || (d.evidence === "product" && !d.live), right });
+  const live = statusWidth(d, ctx);
+  let body = theme.eyebrow({ x: P, y, t, text: eyebrowText(d), verified: d.evidence === "traction", evidence: d.evidence === "recognition" || (d.evidence === "product" && !d.live), right, ...(live ? { maxWidth: right - P - live - 30 } : {}) });
   body += statusTag(d, ctx, right, y);
   y += 42;
   body += text(book, "sans-600", 28, P, y, t.text, fitText(book, "sans-600", 28, d.name, WIDTH - P * 2 - (hasSpark ? SPARK_W + 30 : 0)), { spacing: -0.6 });
@@ -89,7 +94,8 @@ function renderSheet(m: ComponentModel, d: ProjectData, ctx: RenderContext): str
 
   let left = "";
   let y = I + 30;
-  left += theme.eyebrow({ x: px, y, t, text: d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16 });
+  const live = statusWidth(d, ctx);
+  left += theme.eyebrow({ x: px, y, t, text: d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...(live ? { maxWidth: leftW - 36 - live - 24 } : {}) });
   if (d.live) left += statusTag(d, ctx, I + leftW - 16, y);
   y += 36;
   left += text(book, "sans-600", 26, px, y, t.text, fitText(book, "sans-600", 26, d.name, leftW - 40), { spacing: -0.5 });
@@ -100,7 +106,15 @@ function renderSheet(m: ComponentModel, d: ProjectData, ctx: RenderContext): str
   });
   y += Math.max(0, lines.length - 1) * 18 + 18;
   let cx = px;
-  for (const s of d.stack) {
+  const limit = I + leftW - 20;
+  for (const [i, s] of d.stack.entries()) {
+    const rest = d.stack.length - i;
+    const moreW = rest > 1 ? book.measure("mono-400", 10, `+${rest - 1}`) + 20 : 0;
+    const chipW = book.measure("mono-400", 10, s) + 14;
+    if (cx + chipW + moreW > limit) {
+      left += theme.chip({ x: cx, y, t, text: `+${rest}` }).svg;
+      break;
+    }
     const chip = theme.chip({ x: cx, y, t, text: s });
     left += chip.svg;
     cx += chip.width + 6;

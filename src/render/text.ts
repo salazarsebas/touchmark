@@ -1,17 +1,19 @@
 import type { FaceId, FontBook } from "./fonts";
+import { measureSpaced } from "./svg";
 
 const ELLIPSIS = "…";
 
 /** Returns `text` unchanged when it fits, otherwise the longest prefix that fits followed by an ellipsis. */
-export function fitText(book: FontBook, face: FaceId, size: number, text: string, maxWidth: number): string {
-  if (book.measure(face, size, text) <= maxWidth) return text;
+export function fitText(book: FontBook, face: FaceId, size: number, text: string, maxWidth: number, spacing = 0): string {
+  const width = (s: string) => measureSpaced(book, face, size, s, spacing);
+  if (width(text) <= maxWidth) return text;
   const chars = [...text];
   let lo = 0;
   let hi = chars.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
     const candidate = chars.slice(0, mid).join("").trimEnd() + ELLIPSIS;
-    if (book.measure(face, size, candidate) <= maxWidth) lo = mid;
+    if (width(candidate) <= maxWidth) lo = mid;
     else hi = mid - 1;
   }
   return lo === 0 ? ELLIPSIS : chars.slice(0, lo).join("").trimEnd() + ELLIPSIS;

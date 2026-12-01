@@ -34,7 +34,7 @@ export interface Theme {
   /** Height reserved for the footer row at the bottom of the frame. */
   footerHeight: number;
   frame(o: FrameOptions): string;
-  eyebrow(o: { x: number; y: number; t: Tokens; text: string; verified?: boolean; evidence?: boolean; right?: number }): string;
+  eyebrow(o: { x: number; y: number; t: Tokens; text: string; verified?: boolean; evidence?: boolean; right?: number; maxWidth?: number }): string;
   metric(o: MetricOptions): string;
   chip(o: { x: number; y: number; t: Tokens; text: string }): { svg: string; width: number };
   divider(o: { x1: number; x2: number; y: number; t: Tokens }): string;

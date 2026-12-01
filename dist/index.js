@@ -41107,8 +41107,9 @@ await init_fonts();
 
 // src/render/text.ts
 var ELLIPSIS = "…";
-function fitText(book, face, size, text, maxWidth) {
-  if (book.measure(face, size, text) <= maxWidth)
+function fitText(book, face, size, text, maxWidth, spacing = 0) {
+  const width = (s) => measureSpaced(book, face, size, s, spacing);
+  if (width(text) <= maxWidth)
     return text;
   const chars = [...text];
   let lo = 0;
@@ -41116,7 +41117,7 @@ function fitText(book, face, size, text, maxWidth) {
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
     const candidate = chars.slice(0, mid).join("").trimEnd() + ELLIPSIS;
-    if (book.measure(face, size, candidate) <= maxWidth)
+    if (width(candidate) <= maxWidth)
       lo = mid;
     else
       hi = mid - 1;
@@ -41175,9 +41176,9 @@ function renderHeader(m, ctx) {
   let y = sheet ? SHEET_INSET + 32 : 40;
   let body = theme.eyebrow({ x: inner, y, t, text: sheet ? "Profile" : "Profile · Verified impact", verified: true, right: WIDTH - inner });
   y += 44;
-  body += text2(book, "sans-600", 30, inner, y, t.text, d.name, { spacing: -0.6 });
+  body += text2(book, "sans-600", 30, inner, y, t.text, fitText(book, "sans-600", 30, d.name, textWidth, -0.6), { spacing: -0.6 });
   y += 24;
-  body += text2(book, "mono-400", 11, inner, y, t.accent, d.role.toUpperCase(), { spacing: 1.2 });
+  body += text2(book, "mono-400", 11, inner, y, t.accent, fitText(book, "mono-400", 11, d.role.toUpperCase(), textWidth, 1.2), { spacing: 1.2 });
   y += 26;
   const thesis = wrapText(book, "sans-400", 14.5, d.thesis, textWidth, 2);
   thesis.forEach((line, i) => {
@@ -41251,6 +41252,9 @@ function sparkline(o) {
 // src/render/components/project.ts
 var SPARK_W = 230;
 var SPARK_H = 56;
+function statusWidth(d, ctx) {
+  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, `LIVE · ${d.host.toUpperCase()}`, 1.1) + 20 : 0;
+}
 function statusTag(d, ctx, x, y) {
   const { t, book } = ctx;
   if (!d.live || !d.host)
@@ -41272,7 +41276,8 @@ function renderInstrument(m, d, ctx) {
   const right = WIDTH - P;
   const hasSpark = d.spark.length >= 2;
   let y = 40;
-  let body = theme.eyebrow({ x: P, y, t, text: eyebrowText(d), verified: d.evidence === "traction", evidence: d.evidence === "recognition" || d.evidence === "product" && !d.live, right });
+  const live = statusWidth(d, ctx);
+  let body = theme.eyebrow({ x: P, y, t, text: eyebrowText(d), verified: d.evidence === "traction", evidence: d.evidence === "recognition" || d.evidence === "product" && !d.live, right, ...live ? { maxWidth: right - P - live - 30 } : {} });
   body += statusTag(d, ctx, right, y);
   y += 42;
   body += text2(book, "sans-600", 28, P, y, t.text, fitText(book, "sans-600", 28, d.name, WIDTH - P * 2 - (hasSpark ? SPARK_W + 30 : 0)), { spacing: -0.6 });
@@ -41323,7 +41328,8 @@ function renderSheet(m, d, ctx) {
   const px = I + 20;
   let left = "";
   let y = I + 30;
-  left += theme.eyebrow({ x: px, y, t, text: d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16 });
+  const live = statusWidth(d, ctx);
+  left += theme.eyebrow({ x: px, y, t, text: d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...live ? { maxWidth: leftW - 36 - live - 24 } : {} });
   if (d.live)
     left += statusTag(d, ctx, I + leftW - 16, y);
   y += 36;
@@ -41335,7 +41341,15 @@ function renderSheet(m, d, ctx) {
   });
   y += Math.max(0, lines.length - 1) * 18 + 18;
   let cx = px;
-  for (const s of d.stack) {
+  const limit = I + leftW - 20;
+  for (const [i, s] of d.stack.entries()) {
+    const rest = d.stack.length - i;
+    const moreW = rest > 1 ? book.measure("mono-400", 10, `+${rest - 1}`) + 20 : 0;
+    const chipW = book.measure("mono-400", 10, s) + 14;
+    if (cx + chipW + moreW > limit) {
+      left += theme.chip({ x: cx, y, t, text: `+${rest}` }).svg;
+      break;
+    }
     const chip = theme.chip({ x: cx, y, t, text: s });
     left += chip.svg;
     cx += chip.width + 6;
@@ -41593,20 +41607,21 @@ function instrument(book) {
       const r = 10;
       const tick = (x, y, dx, dy) => `<path d="M${n(x)},${n(y + dy * 8)} L${n(x)},${n(y)} L${n(x + dx * 8)},${n(y)}" fill="none" stroke="${t.faint}" stroke-width="1"/>`;
       const fy = height - 16;
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="tm-title tm-desc">` + `<title id="tm-title">${esc2(title)}</title><desc id="tm-desc">${esc2(desc)}</desc>` + `<style>/*TM_FONTS*/${style ?? ""}</style>` + `<defs><radialGradient id="tm-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 0) scale(${n(width * 0.9)} ${n(height * 1.6)})"><stop offset="0" stop-color="${t.bgGlow}"/><stop offset="1" stop-color="${t.bg}"/></radialGradient>` + `<clipPath id="tm-clip"><rect width="${width}" height="${height}" rx="${r}"/></clipPath></defs>` + `<g clip-path="url(#tm-clip)"><rect width="${width}" height="${height}" fill="${t.bg}"/><rect width="${width}" height="${height}" fill="url(#tm-glow)"/>` + `<line x1="${r}" y1="0.5" x2="${width - r}" y2="0.5" stroke="${t.text}" stroke-opacity=".06"/></g>` + `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${r}" fill="none" stroke="${t.border}"/>` + tick(10, 10, 1, 1) + tick(width - 10, 10, -1, 1) + tick(10, height - 10, 1, -1) + tick(width - 10, height - 10, -1, -1) + body + text2(book, "mono-400", 9.5, theme.padding, fy, t.muted, footer.left, { spacing: 0.4 }) + text2(book, "mono-400", 9.5, width - theme.padding, fy, t.muted, footer.right, { spacing: 0.4, anchor: "end" }) + `</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="tm-title tm-desc">` + `<title id="tm-title">${esc2(title)}</title><desc id="tm-desc">${esc2(desc)}</desc>` + `<style>/*TM_FONTS*/${style ?? ""}</style>` + `<defs><radialGradient id="tm-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 0) scale(${n(width * 0.9)} ${n(height * 1.6)})"><stop offset="0" stop-color="${t.bgGlow}"/><stop offset="1" stop-color="${t.bg}"/></radialGradient>` + `<clipPath id="tm-clip"><rect width="${width}" height="${height}" rx="${r}"/></clipPath></defs>` + `<g clip-path="url(#tm-clip)"><rect width="${width}" height="${height}" fill="${t.bg}"/><rect width="${width}" height="${height}" fill="url(#tm-glow)"/>` + `<line x1="${r}" y1="0.5" x2="${width - r}" y2="0.5" stroke="${t.text}" stroke-opacity=".06"/></g>` + `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${r}" fill="none" stroke="${t.border}"/>` + tick(10, 10, 1, 1) + tick(width - 10, 10, -1, 1) + tick(10, height - 10, 1, -1) + tick(width - 10, height - 10, -1, -1) + body + text2(book, "mono-400", 9.5, theme.padding, fy, t.muted, fitText(book, "mono-400", 9.5, footer.left, width - theme.padding * 2 - measureSpaced(book, "mono-400", 9.5, footer.right, 0.4) - 24, 0.4), { spacing: 0.4 }) + text2(book, "mono-400", 9.5, width - theme.padding, fy, t.muted, footer.right, { spacing: 0.4, anchor: "end" }) + `</svg>`;
     },
-    eyebrow({ x, y, t, text: label, verified, evidence, right }) {
-      let out = text2(book, "mono-400", LABEL + 0.5, x, y, t.muted, label.toUpperCase(), { spacing: LABEL_SPACING });
-      if ((verified || evidence) && right !== undefined) {
-        const tag = verified ? "VERIFIED SOURCE" : "EVIDENCE";
-        const w = measureSpaced(book, "mono-400", LABEL + 0.5, tag, LABEL_SPACING);
-        out += `<circle cx="${n(right - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.accent}" fill-opacity=".18" class="tm-pulse"/>` + `<circle cx="${n(right - w - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.accent}"/>` + text2(book, "mono-400", LABEL + 0.5, right, y, t.accent, tag, { spacing: LABEL_SPACING, anchor: "end" });
+    eyebrow({ x, y, t, text: label, verified, evidence, right, maxWidth }) {
+      const tag = verified ? "VERIFIED SOURCE" : evidence ? "EVIDENCE" : "";
+      const tagW = tag && right !== undefined ? measureSpaced(book, "mono-400", LABEL + 0.5, tag, LABEL_SPACING) : 0;
+      const room = Math.min(maxWidth ?? Infinity, right !== undefined ? right - x - (tagW ? tagW + 40 : 0) : Infinity);
+      let out = text2(book, "mono-400", LABEL + 0.5, x, y, t.muted, fitText(book, "mono-400", LABEL + 0.5, label.toUpperCase(), room, LABEL_SPACING), { spacing: LABEL_SPACING });
+      if (tag && right !== undefined) {
+        out += `<circle cx="${n(right - tagW - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.accent}" fill-opacity=".18" class="tm-pulse"/>` + `<circle cx="${n(right - tagW - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.accent}"/>` + text2(book, "mono-400", LABEL + 0.5, right, y, t.accent, tag, { spacing: LABEL_SPACING, anchor: "end" });
       }
       return out;
     },
     metric({ x, y, w, t, label, value, delta, first }) {
       const ix = first ? x : x + 18;
-      return (first ? "" : `<line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y + theme.metricHeight - 8)}" stroke="${t.border}"/>`) + text2(book, "mono-400", LABEL, ix, y + 16, t.muted, fitText(book, "mono-400", LABEL, label.toUpperCase(), w - (ix - x) - 12 - label.length), { spacing: 1 }) + text2(book, "sans-500", 27, ix, y + 48, t.text, value, { spacing: -0.5, cls: "tm-num" }) + (delta ? text2(book, "mono-400", 10, ix, y + 64, t.positive, delta) : "");
+      return (first ? "" : `<line x1="${n(x)}" y1="${n(y)}" x2="${n(x)}" y2="${n(y + theme.metricHeight - 8)}" stroke="${t.border}"/>`) + text2(book, "mono-400", LABEL, ix, y + 16, t.muted, fitText(book, "mono-400", LABEL, label.toUpperCase(), w - (ix - x) - 12, 1), { spacing: 1 }) + text2(book, "sans-500", 27, ix, y + 48, t.text, value, { spacing: -0.5, cls: "tm-num" }) + (delta ? text2(book, "mono-400", 10, ix, y + 64, delta.startsWith("▼") ? t.muted : t.positive, delta) : "");
     },
     chip({ x, y, t, text: label }) {
       const w = book.measure("mono-400", 10, label) + 16;
@@ -41635,19 +41650,20 @@ function specsheet(book) {
     footerHeight: 32,
     frame({ width, height, t, body, title, desc, footer, style }) {
       const fy = height - 14;
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="tm-title tm-desc">` + `<title id="tm-title">${esc2(title)}</title><desc id="tm-desc">${esc2(desc)}</desc>` + `<style>/*TM_FONTS*/${style ?? ""}</style>` + `<defs><pattern id="tm-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="${t.bgGlow}"/></pattern></defs>` + `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="14" fill="${t.bg}" stroke="${t.border}"/>` + `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="13.5" fill="url(#tm-dots)"/>` + body + `<path d="M${theme.padding},${fy - 3.5} l4,-4 l4,4 l-4,4z" fill="${t.accent}"/>` + text2(book, "mono-400", 9.5, theme.padding + 14, fy, t.muted, footer.left, { spacing: 0.4 }) + text2(book, "mono-400", 9.5, width - theme.padding, fy, t.muted, footer.right, { spacing: 0.4, anchor: "end" }) + `</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="tm-title tm-desc">` + `<title id="tm-title">${esc2(title)}</title><desc id="tm-desc">${esc2(desc)}</desc>` + `<style>/*TM_FONTS*/${style ?? ""}</style>` + `<defs><pattern id="tm-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="${t.bgGlow}"/></pattern></defs>` + `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="14" fill="${t.bg}" stroke="${t.border}"/>` + `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="13.5" fill="url(#tm-dots)"/>` + body + `<path d="M${theme.padding},${fy - 3.5} l4,-4 l4,4 l-4,4z" fill="${t.accent}"/>` + text2(book, "mono-400", 9.5, theme.padding + 14, fy, t.muted, fitText(book, "mono-400", 9.5, footer.left, width - theme.padding * 2 - 14 - measureSpaced(book, "mono-400", 9.5, footer.right, 0.4) - 24, 0.4), { spacing: 0.4 }) + text2(book, "mono-400", 9.5, width - theme.padding, fy, t.muted, footer.right, { spacing: 0.4, anchor: "end" }) + `</svg>`;
     },
-    eyebrow({ x, y, t, text: label, verified, evidence, right }) {
-      let out = text2(book, "mono-500", 10.5, x, y, t.accent, `REF · ${label.toUpperCase()}`, { spacing: 1.4 });
-      if ((verified || evidence) && right !== undefined) {
-        const tag = verified ? "VERIFIED" : "EVIDENCE";
-        const w = measureSpaced(book, "mono-500", 9.5, tag, 1.2) + 16;
+    eyebrow({ x, y, t, text: label, verified, evidence, right, maxWidth }) {
+      const tag = verified ? "VERIFIED" : evidence ? "EVIDENCE" : "";
+      const w = tag ? measureSpaced(book, "mono-500", 9.5, tag, 1.2) + 16 : 0;
+      const room = Math.min(maxWidth ?? Infinity, right !== undefined ? right - x - (w ? w + 24 : 0) : Infinity);
+      let out = text2(book, "mono-500", 10.5, x, y, t.accent, fitText(book, "mono-500", 10.5, `REF · ${label.toUpperCase()}`, room, 1.4), { spacing: 1.4 });
+      if (tag && right !== undefined) {
         out += `<rect x="${n(right - w)}" y="${n(y - 13)}" width="${n(w)}" height="18" rx="9" fill="${t.accentSoft}" stroke="${t.accent}" stroke-opacity=".45"/>` + text2(book, "mono-500", 9.5, right - w / 2, y - 0.5, t.accent, tag, { spacing: 1.2, anchor: "middle" });
       }
       return out;
     },
     metric({ x, y, w, t, label, value, delta }) {
-      return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${theme.metricHeight - 6}" rx="10" fill="${t.surface}" stroke="${t.border}"/>` + text2(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28 - label.length * 1), { spacing: 1 }) + text2(book, "sans-600", 24, x + 14, y + 50, t.text, value, { spacing: -0.4, cls: "tm-num" }) + (delta && book.measure("sans-600", 24, value) + book.measure("mono-400", 9.5, delta) + 16 <= w - 28 ? text2(book, "mono-400", 9.5, x + w - 14, y + 49, t.positive, delta, { anchor: "end" }) : "");
+      return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${theme.metricHeight - 6}" rx="10" fill="${t.surface}" stroke="${t.border}"/>` + text2(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28, 1), { spacing: 1 }) + text2(book, "sans-600", 24, x + 14, y + 50, t.text, value, { spacing: -0.4, cls: "tm-num" }) + (delta && book.measure("sans-600", 24, value) + book.measure("mono-400", 9.5, delta) + 16 <= w - 28 ? text2(book, "mono-400", 9.5, x + w - 14, y + 49, delta.startsWith("▼") ? t.muted : t.positive, delta, { anchor: "end" }) : "");
     },
     chip({ x, y, t, text: label }) {
       const w = book.measure("mono-400", 10, label) + 14;

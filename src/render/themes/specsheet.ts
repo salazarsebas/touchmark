@@ -21,16 +21,17 @@ export function specsheet(book: FontBook): Theme {
         `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="13.5" fill="url(#tm-dots)"/>` +
         body +
         `<path d="M${theme.padding},${fy - 3.5} l4,-4 l4,4 l-4,4z" fill="${t.accent}"/>` +
-        text(book, "mono-400", 9.5, theme.padding + 14, fy, t.muted, footer.left, { spacing: 0.4 }) +
+        text(book, "mono-400", 9.5, theme.padding + 14, fy, t.muted, fitText(book, "mono-400", 9.5, footer.left, width - theme.padding * 2 - 14 - measureSpaced(book, "mono-400", 9.5, footer.right, 0.4) - 24, 0.4), { spacing: 0.4 }) +
         text(book, "mono-400", 9.5, width - theme.padding, fy, t.muted, footer.right, { spacing: 0.4, anchor: "end" }) +
         `</svg>`
       );
     },
-    eyebrow({ x, y, t, text: label, verified, evidence, right }) {
-      let out = text(book, "mono-500", 10.5, x, y, t.accent, `REF · ${label.toUpperCase()}`, { spacing: 1.4 });
-      if ((verified || evidence) && right !== undefined) {
-        const tag = verified ? "VERIFIED" : "EVIDENCE";
-        const w = measureSpaced(book, "mono-500", 9.5, tag, 1.2) + 16;
+    eyebrow({ x, y, t, text: label, verified, evidence, right, maxWidth }) {
+      const tag = verified ? "VERIFIED" : evidence ? "EVIDENCE" : "";
+      const w = tag ? measureSpaced(book, "mono-500", 9.5, tag, 1.2) + 16 : 0;
+      const room = Math.min(maxWidth ?? Infinity, right !== undefined ? right - x - (w ? w + 24 : 0) : Infinity);
+      let out = text(book, "mono-500", 10.5, x, y, t.accent, fitText(book, "mono-500", 10.5, `REF · ${label.toUpperCase()}`, room, 1.4), { spacing: 1.4 });
+      if (tag && right !== undefined) {
         out +=
           `<rect x="${n(right - w)}" y="${n(y - 13)}" width="${n(w)}" height="18" rx="9" fill="${t.accentSoft}" stroke="${t.accent}" stroke-opacity=".45"/>` +
           text(book, "mono-500", 9.5, right - w / 2, y - 0.5, t.accent, tag, { spacing: 1.2, anchor: "middle" });
@@ -40,10 +41,10 @@ export function specsheet(book: FontBook): Theme {
     metric({ x, y, w, t, label, value, delta }) {
       return (
         `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${theme.metricHeight - 6}" rx="10" fill="${t.surface}" stroke="${t.border}"/>` +
-        text(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28 - label.length * 1), { spacing: 1 }) +
+        text(book, "mono-400", 9.5, x + 14, y + 22, t.muted, fitText(book, "mono-400", 9.5, label.toUpperCase(), w - 28, 1), { spacing: 1 }) +
         text(book, "sans-600", 24, x + 14, y + 50, t.text, value, { spacing: -0.4, cls: "tm-num" }) +
         (delta && book.measure("sans-600", 24, value) + book.measure("mono-400", 9.5, delta) + 16 <= w - 28
-          ? text(book, "mono-400", 9.5, x + w - 14, y + 49, t.positive, delta, { anchor: "end" })
+          ? text(book, "mono-400", 9.5, x + w - 14, y + 49, delta.startsWith("▼") ? t.muted : t.positive, delta, { anchor: "end" })
           : "")
       );
     },
