@@ -1,0 +1,26 @@
+name: Touchmark Impact Cards
+description: Verified, premium impact cards for your GitHub profile README.
+author: Sebastián Salazar
+branding:
+  icon: award
+  color: blue
+inputs:
+  config:
+    description: Path to the Touchmark configuration file.
+    required: false
+    default: touchmark.yml
+  output_branch:
+    description: Branch where the generated SVG files and history are published.
+    required: false
+    default: touchmark
+  readme:
+    description: README file to update between touchmark markers. Set to an empty string to leave it untouched.
+    required: false
+    default: README.md
+  token:
+    description: Token used to read GitHub data and push the output branch.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: dist/index.js
