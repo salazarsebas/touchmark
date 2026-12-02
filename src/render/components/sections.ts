@@ -178,7 +178,7 @@ export function renderStack(m: ComponentModel, ctx: RenderContext): string {
   body += `<clipPath id="tm-bar"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="10" rx="5"/></clipPath><g clip-path="url(#tm-bar)">`;
   for (const l of d.langs) {
     const lw = l.share * w;
-    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(lw + 0.5)}" height="10" fill="${l.color}"/>`;
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(lw + 0.5)}" height="10" fill="${esc(l.color)}"/>`;
     bx += lw;
   }
   body += `</g>`;
@@ -188,7 +188,7 @@ export function renderStack(m: ComponentModel, ctx: RenderContext): string {
   d.langs.forEach((l, i) => {
     const cx = x + (i % cols) * colW;
     const cy = y + Math.floor(i / cols) * 24;
-    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${l.color}"/>`;
+    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${esc(l.color)}"/>`;
     body += text(book, "sans-500", 13, cx + 16, cy, t.text, fitText(book, "sans-500", 13, l.name, colW - 80));
     body += text(book, "mono-400", 11, cx + colW - 18, cy, t.muted, l.label, { anchor: "end" });
   });

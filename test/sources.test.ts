@@ -134,7 +134,7 @@ describe("collectSnapshot", () => {
   test("falls back to the previous package value when a registry fails", async () => {
     const cfg = parseConfig(`profile: { name: A, role: B, thesis: C }\nprojects: [{ name: Lib, url: "https://lib.dev", evidence: product, packages: [{ registry: crates, name: libx }] }]\n`);
     const f = fakeFetch([
-      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } } }),
+      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } }, publicMerged: { issueCount: 3 } }),
       gql("contributionsCollection", { user: { y0: { totalPullRequestReviewContributions: 1 }, last: { totalPullRequestReviewContributions: 1 } } }),
       { match: (u) => u.includes("crates.io"), respond: () => new Response("down", { status: 503 }) },
       { match: (u, b) => u.endsWith("/graphql") && b.includes("search("), respond: () => json({ data: { search: { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } }) },
@@ -153,7 +153,7 @@ describe("collectSnapshot", () => {
     const cfg = parseConfig(`profile: { name: A, role: B, thesis: C }\nmaintained: [old/name]\n`);
     let footprintQuery = "";
     const f = fakeFetch([
-      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } } }),
+      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } }, publicMerged: { issueCount: 3 } }),
       gql("contributionsCollection", { user: { y0: { totalPullRequestReviewContributions: 1 }, last: { totalPullRequestReviewContributions: 1 } } }),
       gql("repository(owner", { repository: { nameWithOwner: "new/name", url: "https://github.com/new/name", description: "", stargazerCount: 1, forkCount: 1, releases: { totalCount: 0 } } }),
       gql("merged: search", { merged: { issueCount: 1 }, thirdParty: { issueCount: 0 } }),
@@ -177,7 +177,7 @@ describe("collectSnapshot", () => {
   test("skips a missing repository with a warning", async () => {
     const cfg = parseConfig(`profile: { name: A, role: B, thesis: C }\nprojects: [{ repo: gone/away, evidence: traction }]\n`);
     const f = fakeFetch([
-      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } } }),
+      gql("createdAt", { user: { login: "me", name: "Me", createdAt: "2026-01-01T00:00:00Z", pullRequests: { totalCount: 3 } }, publicMerged: { issueCount: 3 } }),
       gql("contributionsCollection", { user: { y0: { totalPullRequestReviewContributions: 1 }, last: { totalPullRequestReviewContributions: 1 } } }),
       { match: (u, b) => u.endsWith("/graphql") && b.includes("repository(owner"), respond: () => json({ data: { repository: null }, errors: [{ type: "NOT_FOUND", message: "nope" }] }) },
       { match: (u, b) => u.endsWith("/graphql") && b.includes("search("), respond: () => json({ data: { search: { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } }) },

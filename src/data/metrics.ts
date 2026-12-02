@@ -68,9 +68,13 @@ export function yearWindows(createdAt: string, now: Date): { from: string; to: s
 }
 
 export async function fetchUser(gh: GitHub, login: string, now = new Date()): Promise<UserStats> {
-  const base = await gh.graphql<{ user: { login: string; name: string | null; createdAt: string; pullRequests: { totalCount: number } } }>(
-    `query($login: String!) { user(login: $login) { login name createdAt pullRequests(states: MERGED) { totalCount } } }`,
-    { login },
+  // Merged PRs come from search restricted to public repositories, so a broad personal token never adds private work.
+  const base = await gh.graphql<{ user: { login: string; name: string | null; createdAt: string }; publicMerged: { issueCount: number } }>(
+    `query($login: String!, $merged: String!) {
+      user(login: $login) { login name createdAt }
+      publicMerged: search(type: ISSUE, query: $merged, first: 0) { issueCount }
+    }`,
+    { login, merged: `is:pr is:merged is:public author:${login}` },
   );
   const windows = yearWindows(base.user.createdAt, now);
   const aliases = windows.map((w, i) => `y${i}: contributionsCollection(from: "${w.from}", to: "${w.to}") { totalPullRequestReviewContributions }`).join("\n");
@@ -83,7 +87,7 @@ export async function fetchUser(gh: GitHub, login: string, now = new Date()): Pr
     login: base.user.login,
     name: base.user.name ?? base.user.login,
     createdAt: base.user.createdAt,
-    mergedPrs: base.user.pullRequests.totalCount,
+    mergedPrs: base.publicMerged.issueCount,
     reviewsLifetime: lifetime,
     reviewsLastYear: reviews.user.last?.totalPullRequestReviewContributions ?? 0,
   };

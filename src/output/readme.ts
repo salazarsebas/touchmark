@@ -39,7 +39,8 @@ export interface ApplyResult {
 export function applyBlocks(readme: string, blocks: Record<string, string>): ApplyResult {
   const used = new Set<string>();
   const unknown: string[] = [];
-  const projectKeys = Object.keys(blocks).filter((k) => k.startsWith("project-"));
+  const explicit = new Set([...readme.matchAll(/<!-- touchmark:(project-[a-z0-9-]+) -->/g)].map((m) => m[1]!));
+  const projectKeys = Object.keys(blocks).filter((k) => k.startsWith("project-") && !explicit.has(k));
   const text = readme.replace(MARKER, (whole, key: string) => {
     let content: string | undefined;
     if (key === "projects" && projectKeys.length) {
