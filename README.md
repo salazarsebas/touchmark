@@ -142,15 +142,38 @@ Each card comes in two themes, with light and dark variants that follow the view
   <img alt="Touchmark architecture: a scheduled workflow runs Touchmark, which collects public data, models history, renders cards and writes them to the touchmark branch and the README" src="docs/diagrams/system-architecture.svg">
 </picture>
 
-A scheduled workflow in your profile repository runs Touchmark with your own token. It collects public data, keeps a daily history on the `touchmark` branch, renders the cards and rewrites the blocks in your README. The [architecture page](docs/architecture.md) walks through a full run, the verification model and how trends build up over time.
+A scheduled workflow in your profile repository runs Touchmark with your own token. It collects public data from GitHub and the package registries, checks every evidence link, keeps a daily history on the `touchmark` branch, renders the cards and rewrites the blocks in your README.
+
+### One run, step by step
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/run-sequence-dark.svg">
+  <img alt="Sequence of one run: read history, fetch data, append snapshot, render, push with retry, replace README blocks" src="docs/diagrams/run-sequence.svg">
+</picture>
+
+Pushes are never forced. If another run or a person pushed to the output branch first, Touchmark rebuilds its commit on top of theirs and tries again. If the branch can't be read, the run stops instead of starting a fresh history, so a network hiccup never wipes your trends.
 
 ## How verification works
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/verification-model-dark.svg">
+  <img alt="Verification model: API numbers are labelled verified, achievements need a public link and are labelled evidence, profile text is context, typed numbers are rejected" src="docs/diagrams/verification-model.svg">
+</picture>
+
 - **Verified** means the value came from an API on the date printed in the card's footer: GitHub GraphQL and REST, crates.io or npm.
 - **Evidence** means the item came from your config and links to a public page. Touchmark checks the link on every run.
+- **Rejected:** the configuration has no field that accepts a number, so a figure you type yourself can't reach a card.
 - Every card is followed by a `Sources:` line in your README, linking to the data behind it. GitHub serves README images through a proxy that disables links inside SVGs, so the links live in Markdown.
 - The exact definition of every metric is in [docs/metrics.md](docs/metrics.md). For example, contributors are counted by GitHub login, without bots or anonymous emails, so each person behind the number can be looked up.
-- Trends never get invented. A delta appears only once there is history to compare against.
+
+## How trends appear
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/trends-dark.svg">
+  <img alt="Timeline: values only on day 1, sparkline from day 7, first 30-day delta on day 31, full 90-day window on day 91, retention of 400 days" src="docs/diagrams/trends.svg">
+</picture>
+
+Trends never get invented. A new install shows current values only; sparklines and deltas appear once the stored history can back them up. The [architecture page](docs/architecture.md) covers each diagram in more detail.
 
 ## Design notes
 
