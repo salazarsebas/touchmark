@@ -1,0 +1,87 @@
+<svg viewBox="0 0 960 628" width="960" height="628" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="verification-model-title verification-model-desc">
+<title id="verification-model-title">What a card can claim</title>
+<desc id="verification-model-desc">Numbers on a card come only from the GitHub API and package registries and are labelled Verified source. Achievements come from your config and must link to a public https page that Touchmark checks on every run; they are labelled Evidence. Profile and project text is context only. The config schema has no field for typed numbers, so they cannot appear on a card.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#566276"/></marker><marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#004D98"/></marker><marker id="arrow-bad" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#B0204F"/></marker><marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#566276" stroke-width="1.2"/></marker></defs>
+<rect width="100%" height="100%" fill="#FBFCFD"/>
+<rect x="24" y="40" width="600" height="120" rx="8" fill="rgba(13,20,32,0.02)" stroke="rgba(13,20,32,0.14)" stroke-width="0.8"/><rect x="40" y="32" width="168" height="16" rx="2" fill="#FBFCFD"/><text x="124.0" y="44" fill="#6B7891" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">VERIFIED, FETCHED FROM APIS</text>
+<rect x="640" y="40" width="296" height="120" rx="8" fill="rgba(13,20,32,0.02)" stroke="rgba(13,20,32,0.14)" stroke-width="0.8"/><rect x="656" y="32" width="135" height="16" rx="2" fill="#FBFCFD"/><text x="723.5" y="44" fill="#6B7891" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">EVIDENCE, PUBLIC LINK</text>
+<rect x="24" y="216" width="912" height="120" rx="8" fill="rgba(13,20,32,0.02)" stroke="rgba(13,20,32,0.14)" stroke-width="0.8"/><rect x="40" y="208" width="79" height="16" rx="2" fill="#FBFCFD"/><text x="79.5" y="220" fill="#6B7891" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">ON THE CARD</text>
+<rect x="24" y="392" width="600" height="120" rx="8" fill="rgba(13,20,32,0.02)" stroke="rgba(13,20,32,0.14)" stroke-width="0.8"/><rect x="40" y="384" width="124" height="16" rx="2" fill="#FBFCFD"/><text x="102.0" y="396" fill="#6B7891" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">CONTEXT, YOUR WORDS</text>
+<rect x="640" y="392" width="296" height="120" rx="8" fill="rgba(13,20,32,0.02)" stroke="rgba(13,20,32,0.14)" stroke-width="0.8"/><rect x="656" y="384" width="140" height="16" rx="2" fill="#FBFCFD"/><text x="726.0" y="396" fill="#6B7891" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">REJECTED BY THE SCHEMA</text>
+<path d="M176,136 V238" fill="none" stroke="#566276" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M480,136 V188 H232 V238" fill="none" stroke="#566276" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M296,276 H358" fill="none" stroke="#004D98" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+<path d="M784,136 V238" fill="none" stroke="#566276" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M664,276 H602" fill="none" stroke="#004D98" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+<path d="M176,416 V372 H440 V314" fill="none" stroke="#566276" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<path d="M480,416 V314" fill="none" stroke="#566276" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<rect x="184" y="172" width="52" height="16" rx="2" fill="#FBFCFD"/><text x="210.0" y="184" fill="#6B7891" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">VALUES</text>
+<rect x="300" y="172" width="76" height="16" rx="2" fill="#FBFCFD"/><text x="338.0" y="184" fill="#6B7891" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">DOWNLOADS</text>
+<rect x="792" y="172" width="132" height="16" rx="2" fill="#FBFCFD"/><text x="858.0" y="184" fill="#6B7891" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">CHECKED EVERY RUN</text>
+<rect x="268" y="356" width="96" height="16" rx="2" fill="#FBFCFD"/><text x="316.0" y="368" fill="#6B7891" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">TEXT, NO DATA</text>
+<rect x="56" y="64" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="56" y="64" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<rect x="64" y="72" width="40" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="84.0" y="82" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
+<text x="176.0" y="106.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">GitHub</text>
+<text x="176.0" y="125.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">counts, calendar, history</text>
+<rect x="360" y="64" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="360" y="64" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<rect x="368" y="72" width="53" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="394.5" y="82" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">REGISTRY</text>
+<text x="480.0" y="106.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">crates.io, npm</text>
+<text x="480.0" y="125.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">package downloads</text>
+<rect x="664" y="64" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="664" y="64" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#566276" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="672" y="72" width="40" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="692.0" y="82" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LINK</text>
+<text x="784.0" y="106.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Award page</text>
+<text x="784.0" y="125.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">https only</text>
+<rect x="56" y="240" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="56" y="240" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<rect x="64" y="248" width="40" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="84.0" y="258" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LABEL</text>
+<text x="176.0" y="282.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Verified source</text>
+<text x="176.0" y="301.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">metrics, deltas, trends</text>
+<rect x="360" y="240" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="360" y="240" width="240" height="72" rx="6" fill="rgba(0,77,152,0.08)" stroke="#004D98" stroke-width="1.4"/>
+<rect x="368" y="248" width="40" height="14" rx="2" fill="none" stroke="#004D98" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="388.0" y="258" fill="#004D98" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CARD</text>
+<text x="480.0" y="282.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Touchmark card</text>
+<text x="480.0" y="301.0" fill="#004D98" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">sources listed below it</text>
+<rect x="664" y="240" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="664" y="240" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<rect x="672" y="248" width="40" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="692.0" y="258" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LABEL</text>
+<text x="784.0" y="282.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Evidence</text>
+<text x="784.0" y="301.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">achievements, check mark</text>
+<rect x="56" y="416" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="56" y="416" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<rect x="64" y="424" width="40" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="84.0" y="434" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">TEXT</text>
+<text x="176.0" y="458.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Profile</text>
+<text x="176.0" y="477.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">name, role, thesis</text>
+<rect x="360" y="416" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="360" y="416" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<rect x="368" y="424" width="40" height="14" rx="2" fill="none" stroke="#566276" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="388.0" y="434" fill="#566276" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">TEXT</text>
+<text x="480.0" y="458.0" fill="#0D1420" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Projects</text>
+<text x="480.0" y="477.0" fill="#566276" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">descriptions, stack labels</text>
+<rect x="664" y="416" width="240" height="72" rx="6" fill="#FBFCFD"/>
+<rect x="664" y="416" width="240" height="72" rx="6" fill="#FBFCFD" stroke="#B0204F" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="672" y="424" width="40" height="14" rx="2" fill="none" stroke="#B0204F" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="692.0" y="434" fill="#B0204F" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">FIELD</text>
+<text x="784.0" y="458.0" fill="#566276" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Typed numbers</text>
+<text x="784.0" y="477.0" fill="#B0204F" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">there is no field for them</text>
+<text x="24" y="544" fill="#566276" font-size="14" font-style="italic" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">A dead evidence link loses its check mark and logs a warning; a bot wall (403, 405, 429) does not.</text>
+<line x1="32" y1="580" x2="928" y2="580" stroke="rgba(13,20,32,0.12)" stroke-width="0.8"/>
+<text x="32" y="608" fill="#566276" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" letter-spacing="0.14em">LEGEND</text>
+<rect x="104" y="598" width="20" height="14" rx="3" fill="rgba(0,77,152,0.08)" stroke="#004D98" stroke-width="1.2"/>
+<text x="132" y="610" fill="#0D1420" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">What viewers see</text>
+<rect x="279" y="598" width="20" height="14" rx="3" fill="#FBFCFD" stroke="#0D1420" stroke-width="1"/>
+<text x="307" y="610" fill="#0D1420" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Verified or labelled</text>
+<rect x="483" y="598" width="20" height="14" rx="3" fill="#FBFCFD" stroke="#566276" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="511" y="610" fill="#0D1420" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Third-party page</text>
+<rect x="658" y="598" width="20" height="14" rx="3" fill="#FBFCFD" stroke="#B0204F" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="686" y="610" fill="#0D1420" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Not accepted</text>
+</svg>

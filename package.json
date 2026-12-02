@@ -10,7 +10,8 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "preview": "bun scripts/preview.ts",
-    "gallery": "bun scripts/gallery.ts"
+    "gallery": "bun scripts/gallery.ts",
+    "diagrams": "python3 docs/diagrams/source/build_all.py"
   },
   "dependencies": {
     "@actions/core": "3.0.1",
