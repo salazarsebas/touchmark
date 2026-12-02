@@ -61,6 +61,15 @@ function snap(date: string, i: number): Snapshot {
       { name: "Shell", color: "#89e051", share: 0.04 },
     ],
     urls: { "https://example.com": true, "https://example.com/grant": true, "https://example.com/prize": true },
+    calendar: {
+      total: 2847,
+      start: "2025-11-30",
+      weeks: Array.from({ length: 53 }, (_, w) => Array.from({ length: 7 }, (_, d) => {
+        const r = ((w * 7 + d) * 2654435761) % 101;
+        if (d === 0 || d === 6) return r < 30 ? 1 : 0;
+        return r < 18 ? 0 : 1 + ((r + w) % 4);
+      })),
+    },
   };
 }
 

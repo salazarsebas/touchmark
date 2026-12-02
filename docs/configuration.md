@@ -63,7 +63,10 @@ Place a pair of markers where each card should go. Touchmark replaces what is be
 <!-- touchmark:footprint --><!-- /touchmark -->
 <!-- touchmark:achievements --><!-- /touchmark -->
 <!-- touchmark:stack --><!-- /touchmark -->
+<!-- touchmark:contributions --><!-- /touchmark -->   contribution graph with the snake
 ```
+
+The snake respects `animations: false` and `prefers-reduced-motion`; in both cases the graph is drawn without it.
 
 ## Action inputs
 

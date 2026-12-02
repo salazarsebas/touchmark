@@ -40384,6 +40384,18 @@ class GitHub {
   }
 }
 
+// src/data/calendar.ts
+var LEVEL = { NONE: 0, FIRST_QUARTILE: 1, SECOND_QUARTILE: 2, THIRD_QUARTILE: 3, FOURTH_QUARTILE: 4 };
+async function fetchCalendar(gh, login) {
+  const data = await gh.graphql(`query($login: String!) { user(login: $login) { contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { date contributionLevel } } } } } }`, { login });
+  const cal = data.user.contributionsCollection.contributionCalendar;
+  return {
+    total: cal.totalContributions,
+    start: cal.weeks[0]?.contributionDays[0]?.date ?? "",
+    weeks: cal.weeks.map((w) => w.contributionDays.map((d) => LEVEL[d.contributionLevel] ?? 0))
+  };
+}
+
 // src/data/footprint.ts
 var QUERY = `query($q: String!, $after: String) {
   search(type: ISSUE, query: $q, first: 100, after: $after) {
@@ -40694,6 +40706,12 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
   } catch (e) {
     warnings.push(`Could not refresh the language stack (${e.message}).`);
   }
+  let calendar = prev.calendar;
+  try {
+    calendar = await fetchCalendar(gh, login);
+  } catch (e) {
+    warnings.push(`Could not refresh the contribution calendar (${e.message}).`);
+  }
   const urls = {};
   const toCheck = [...cfg.projects.flatMap((p) => p.url ? [p.url] : []), ...cfg.achievements.map((a) => a.evidence)];
   await Promise.all([...new Set(toCheck)].map(async (u) => {
@@ -40701,7 +40719,7 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
     if (!urls[u])
       warnings.push(`${u} did not respond with 2xx/3xx.`);
   }));
-  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls }, warnings };
+  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...calendar ? { calendar } : {} }, warnings };
 }
 
 // src/history/history.ts
@@ -41024,6 +41042,33 @@ function buildStack(snap) {
     data
   };
 }
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function buildContributions(snap) {
+  const cal = snap.calendar;
+  if (!cal || !cal.weeks.length || cal.total === 0)
+    return null;
+  const start = Date.parse(cal.start);
+  const months = [];
+  let last = -1;
+  cal.weeks.forEach((_, w) => {
+    const m = new Date(start + w * 7 * 86400000).getUTCMonth();
+    if (m !== last && w < cal.weeks.length - 2)
+      months.push({ week: w, label: MONTHS[m] });
+    last = m;
+  });
+  if (months[0]?.week === 0 && months[1] && months[1].week < 3)
+    months.shift();
+  const login = snap.user.login;
+  return {
+    key: "contributions",
+    kind: "contributions",
+    title: "Contributions in the last year",
+    alt: `${roundForAlt(cal.total)} contributions in the last year, with an animated snake eating the contribution graph`,
+    link: `https://github.com/${login}`,
+    sources: [{ label: "Contribution graph", url: `https://github.com/${login}` }],
+    data: { weeks: cal.weeks, total: formatNumber(cal.total), months, footer: footerSources(["api.github.com"]) }
+  };
+}
 function buildModels(cfg, snap, hist) {
   const warnings = [];
   const models = [buildHeader(cfg, snap, hist)];
@@ -41032,7 +41077,7 @@ function buildModels(cfg, snap, hist) {
     if (m)
       models.push(m);
   });
-  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap)])
+  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap)])
     if (m)
       models.push(m);
   return { models, warnings };
@@ -41495,6 +41540,58 @@ function renderSheet(m, d, ctx) {
   return theme.frame({ width: WIDTH, height, t, body, title: m.title, desc: m.alt, footer: { left: d.footer, right: snapshotLabel(ctx) } });
 }
 
+// src/render/snake.ts
+function planSnake(levels) {
+  const remaining = new Set;
+  levels.forEach((col, x) => col.forEach((l, y) => l > 0 && remaining.add(`${x},${y}`)));
+  if (remaining.size === 0)
+    return { points: [], steps: 0, eatenAt: {}, at: [] };
+  const eatenAt = {};
+  const points = [{ x: 0, y: 0 }];
+  const at = [0];
+  let cur = { x: 0, y: 0 };
+  let steps = 0;
+  const eat = (p) => {
+    const k = `${p.x},${p.y}`;
+    if (remaining.delete(k))
+      eatenAt[k] = steps;
+  };
+  const walk = (to) => {
+    for (const axis of ["x", "y"]) {
+      if (cur[axis] === to[axis])
+        continue;
+      const dir = Math.sign(to[axis] - cur[axis]);
+      while (cur[axis] !== to[axis]) {
+        cur = { ...cur, [axis]: cur[axis] + dir };
+        steps++;
+        eat(cur);
+      }
+      points.push({ ...cur });
+      at.push(steps);
+    }
+  };
+  eat(cur);
+  while (remaining.size) {
+    let best = null;
+    let bestD = Infinity;
+    for (const k of remaining) {
+      const [x, y] = k.split(",").map(Number);
+      const d = Math.abs(x - cur.x) + Math.abs(y - cur.y);
+      if (d < bestD || d === bestD && best && (x < best.x || x === best.x && y < best.y)) {
+        best = { x, y };
+        bestD = d;
+      }
+    }
+    walk(best);
+  }
+  walk({ x: 0, y: 0 });
+  if (points.length === 1) {
+    points.push({ x: 0, y: 0 });
+    at.push(0);
+  }
+  return { points, steps, eatenAt, at };
+}
+
 // src/render/components/sections.ts
 function intro(ctx, o, panelHeightAfter = 0) {
   const { theme, t, book } = ctx;
@@ -41677,6 +41774,69 @@ function renderStack(m, ctx) {
   return finish(m, ctx, body, y, d.footer);
 }
 
+// src/render/components/contributions.ts
+var LEVEL_OPACITY = [0, 0.3, 0.5, 0.74, 1];
+var SEGMENTS = [1, 0.78, 0.58, 0.42, 0.28];
+var r1 = (v) => Math.round(v * 10) / 10;
+function renderContributions(m, ctx) {
+  const d = m.data;
+  const { theme, t, book, animations } = ctx;
+  const sheet = isSheet(ctx);
+  const head = intro(ctx, { eyebrow: "Contributions · Last 12 months", headline: `${d.total} contributions in the last year`, verified: true });
+  let body = head.svg;
+  const pad = sheet ? SHEET_INSET + 20 : theme.padding;
+  const gridW = WIDTH - pad * 2;
+  const cols = d.weeks.length;
+  const pitch = Math.floor(gridW / cols);
+  const cell = pitch - 3;
+  const x0 = pad + Math.floor((gridW - pitch * cols) / 2);
+  const top = head.y + (sheet ? SHEET_GAP + 34 : 34);
+  const panelTop = head.y + SHEET_GAP;
+  for (const mo of d.months)
+    body += text2(book, "mono-400", 9, x0 + mo.week * pitch, top - 10, t.muted, mo.label.toUpperCase(), { spacing: 0.8 });
+  const rows = 7;
+  body += `<defs><pattern id="tm-cal" x="${n(x0)}" y="${n(top)}" width="${n(pitch)}" height="${n(pitch)}" patternUnits="userSpaceOnUse"><rect width="${n(cell)}" height="${n(cell)}" rx="2.5" fill="${t.text}" fill-opacity=".07"/></pattern>` + LEVEL_OPACITY.slice(1).map((o, i) => `<rect id="tm-l${i + 1}" width="${n(cell)}" height="${n(cell)}" rx="2.5" fill="${t.accent}" fill-opacity="${o}"/>`).join("") + `</defs><rect x="${n(x0)}" y="${n(top)}" width="${n(pitch * cols)}" height="${n(pitch * rows)}" fill="url(#tm-cal)"/>`;
+  const plan = animations ? planSnake(d.weeks) : null;
+  const stepTime = plan && plan.steps ? Math.min(0.09, Math.max(0.035, 32 / plan.steps)) : 0;
+  const duration = plan ? r1(Math.max(6, plan.steps * stepTime)) : 0;
+  d.weeks.forEach((col, x) => col.forEach((level, y) => {
+    if (!level)
+      return;
+    const eaten = plan?.eatenAt[`${x},${y}`];
+    const anim = eaten !== undefined ? ` class="tm-e" style="animation-delay:${r1(eaten * stepTime)}s"` : "";
+    body += `<use href="#tm-l${level}" x="${n(r1(x0 + x * pitch))}" y="${n(r1(top + y * pitch))}"${anim}/>`;
+  }));
+  let style = "";
+  if (plan && plan.points.length > 1) {
+    const frames = plan.points.map((p, i) => `${r1(plan.at[i] / Math.max(1, plan.steps) * 100)}%{transform:translate(${r1(p.x * pitch)}px,${r1(p.y * pitch)}px)}`).join("");
+    style = `@keyframes tm-snake{${frames}}` + `@keyframes tm-eat{0%,86%{opacity:0}95%,100%{opacity:1}}` + `.tm-seg{animation:tm-snake ${duration}s linear infinite}.tm-e{animation:tm-eat ${duration}s linear infinite}` + `@media (prefers-reduced-motion: reduce){.tm-seg{animation:none;opacity:0}.tm-e{animation:none}}`;
+    const inset = 1.2;
+    body += `<g transform="translate(${n(x0 + inset)} ${n(top + inset)})">`;
+    for (let k = SEGMENTS.length - 1;k >= 0; k--) {
+      body += `<rect class="tm-seg" style="animation-delay:${(k * stepTime).toFixed(3)}s" width="${n(cell - inset * 2)}" height="${n(cell - inset * 2)}" rx="${k === 0 ? 3.5 : 2.5}" fill="${k === 0 ? t.text : t.accent}" fill-opacity="${SEGMENTS[k]}"/>`;
+    }
+    body += `</g>`;
+  }
+  let y = top + rows * pitch + 22;
+  const right = x0 + pitch * cols - 3;
+  const sw = cell;
+  const moreW = book.measure("mono-400", 9.5, "MORE") + 3;
+  let lx = right - moreW - 10 - 5 * (sw + 3) + 3;
+  body += text2(book, "mono-400", 9.5, lx - 10, y, t.muted, "LESS", { anchor: "end", spacing: 0.8 });
+  LEVEL_OPACITY.forEach((o, i) => {
+    body += `<rect x="${n(lx)}" y="${n(y - sw + 2)}" width="${n(sw)}" height="${n(sw)}" rx="2.5" fill="${i === 0 ? t.text : t.accent}" fill-opacity="${i === 0 ? 0.07 : o}"/>`;
+    lx += sw + 3;
+  });
+  body += text2(book, "mono-400", 9.5, right, y, t.muted, "MORE", { anchor: "end", spacing: 0.8 });
+  y += 8;
+  if (sheet) {
+    body = body.replace(head.svg, head.svg + theme.panel({ x: SHEET_INSET, y: panelTop, w: WIDTH - SHEET_INSET * 2, h: y - panelTop + 10, t }));
+    y += 16;
+  }
+  const svg = finish(m, ctx, body, y, d.footer);
+  return style ? svg.replace("/*TM_FONTS*/", `/*TM_FONTS*/${style}`) : svg;
+}
+
 // src/render/palette.ts
 var BASES = {
   instrument: {
@@ -41802,7 +41962,8 @@ var RENDERERS = {
   maintainer: renderMaintainer,
   footprint: renderFootprint,
   achievements: renderAchievements,
-  stack: renderStack
+  stack: renderStack,
+  contributions: renderContributions
 };
 var BASE_STYLE = ".tm-num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum'}";
 var MOTION = ".tm-pulse{transform-box:fill-box;transform-origin:center;animation:tm-pulse 1.8s ease-out 2}" + "@keyframes tm-pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}" + "@media (prefers-reduced-motion: reduce){.tm-pulse{animation:none}}";

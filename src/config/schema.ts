@@ -11,7 +11,7 @@ export type Accent = (typeof ACCENTS)[number];
 export type MetricKey = (typeof METRIC_KEYS)[number];
 export type HeaderMetricKey = (typeof HEADER_METRIC_KEYS)[number];
 export type Evidence = (typeof EVIDENCE)[number];
-export type ComponentKind = "header" | "project" | "maintainer" | "footprint" | "achievements" | "stack";
+export type ComponentKind = "header" | "project" | "maintainer" | "footprint" | "achievements" | "stack" | "contributions";
 
 const repoName = z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must look like owner/repo");
 const httpsUrl = z.string().url().refine((u) => u.startsWith("https://"), "must be an https:// URL");
