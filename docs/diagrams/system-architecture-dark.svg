@@ -1,0 +1,107 @@
+<svg viewBox="0 0 960 724" width="960" height="724" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="system-architecture-dark-title system-architecture-dark-desc">
+<title id="system-architecture-dark-title">System architecture</title>
+<desc id="system-architecture-dark-desc">A scheduled workflow in your profile repository runs Touchmark with touchmark.yml. Touchmark collects public data from the GitHub API, crates.io and npm, checks evidence links, builds view models with history from the touchmark branch, renders themed SVG cards, commits them to the touchmark branch and rewrites the README blocks that show them on your profile.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#8995AA"/></marker><marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6AAEFF"/></marker><marker id="arrow-bad" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#FF7AA2"/></marker><marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#8995AA" stroke-width="1.2"/></marker></defs>
+<rect width="100%" height="100%" fill="#06080C"/>
+<rect x="24" y="40" width="912" height="120" rx="8" fill="rgba(232,237,245,0.02)" stroke="rgba(232,237,245,0.14)" stroke-width="0.8"/><rect x="40" y="32" width="146" height="16" rx="2" fill="#06080C"/><text x="113.0" y="44" fill="#7C889D" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">YOUR PROFILE REPOSITORY</text>
+<rect x="24" y="216" width="296" height="392" rx="8" fill="rgba(232,237,245,0.02)" stroke="rgba(232,237,245,0.14)" stroke-width="0.8"/><rect x="40" y="208" width="96" height="16" rx="2" fill="#06080C"/><text x="88.0" y="220" fill="#7C889D" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">PUBLIC SOURCES</text>
+<rect x="344" y="216" width="272" height="392" rx="8" fill="rgba(232,237,245,0.02)" stroke="rgba(232,237,245,0.14)" stroke-width="0.8"/><rect x="360" y="208" width="107" height="16" rx="2" fill="#06080C"/><text x="413.5" y="220" fill="#7C889D" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">TOUCHMARK ACTION</text>
+<rect x="640" y="216" width="296" height="392" rx="8" fill="rgba(232,237,245,0.02)" stroke="rgba(232,237,245,0.14)" stroke-width="0.8"/><rect x="656" y="208" width="51" height="16" rx="2" fill="#06080C"/><text x="681.5" y="220" fill="#7C889D" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.14em">OUTPUT</text>
+<path d="M176,136 V188 H500 V238" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M564,136 V238" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M292,276 H358" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M292,404 H318 V292 H358" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M292,532 H330 V302 H358" fill="none" stroke="#8995AA" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<path d="M480,312 V366" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M480,440 V494" fill="none" stroke="#6AAEFF" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+<path d="M666,300 H630 V404 H602" fill="none" stroke="#8995AA" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<path d="M600,520 H648 V262 H666" fill="none" stroke="#6AAEFF" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+<path d="M600,544 H656 V404 H666" fill="none" stroke="#6AAEFF" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+<path d="M788,440 V494" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M908,276 H922 V532 H910" fill="none" stroke="#8995AA" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="196" y="172" width="84" height="16" rx="2" fill="#06080C"/><text x="238.0" y="184" fill="#7C889D" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">RUNS DAILY</text>
+<rect x="572" y="172" width="52" height="16" rx="2" fill="#06080C"/><text x="598.0" y="184" fill="#7C889D" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">CONFIG</text>
+<rect x="488" y="330" width="68" height="16" rx="2" fill="#06080C"/><text x="522.0" y="342" fill="#7C889D" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">SNAPSHOT</text>
+<rect x="488" y="458" width="84" height="16" rx="2" fill="#06080C"/><text x="530.0" y="470" fill="#7C889D" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">VIEW MODELS</text>
+<rect x="796" y="458" width="60" height="16" rx="2" fill="#06080C"/><text x="826.0" y="470" fill="#7C889D" font-size="10" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">SHOWN ON</text>
+<rect x="56" y="64" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="56" y="64" width="240" height="72" rx="6" fill="#10151F" stroke="#8995AA" stroke-width="1"/>
+<rect x="64" y="72" width="53" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="90.5" y="82" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">WORKFLOW</text>
+<text x="176.0" y="106.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Scheduled run</text>
+<text x="176.0" y="125.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">cron + workflow_dispatch</text>
+<rect x="360" y="64" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="360" y="64" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="368" y="72" width="43" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="389.5" y="82" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CONFIG</text>
+<text x="480.0" y="106.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">touchmark.yml</text>
+<text x="480.0" y="125.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">profile, projects, evidence</text>
+<rect x="52" y="240" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="52" y="240" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="60" y="248" width="40" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="80.0" y="258" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
+<text x="172.0" y="282.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">GitHub</text>
+<text x="172.0" y="301.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">GraphQL + REST</text>
+<rect x="52" y="368" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="52" y="368" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="60" y="376" width="53" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="86.5" y="386" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">REGISTRY</text>
+<text x="172.0" y="410.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">crates.io, npm</text>
+<text x="172.0" y="429.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">package downloads</text>
+<rect x="52" y="496" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="52" y="496" width="240" height="72" rx="6" fill="#06080C" stroke="#8995AA" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="60" y="504" width="40" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="80.0" y="514" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LINKS</text>
+<text x="172.0" y="538.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Evidence pages</text>
+<text x="172.0" y="557.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">checked on every run</text>
+<rect x="360" y="240" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="360" y="240" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="368" y="248" width="40" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="388.0" y="258" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">STAGE</text>
+<text x="480.0" y="282.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Collect</text>
+<text x="480.0" y="301.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">snapshot + fallbacks</text>
+<rect x="360" y="368" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="360" y="368" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="368" y="376" width="40" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="388.0" y="386" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">STAGE</text>
+<text x="480.0" y="410.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Model</text>
+<text x="480.0" y="429.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">history, deltas, alt text</text>
+<rect x="360" y="496" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="360" y="496" width="240" height="72" rx="6" fill="rgba(106,174,255,0.12)" stroke="#6AAEFF" stroke-width="1.4"/>
+<rect x="368" y="504" width="40" height="14" rx="2" fill="none" stroke="#6AAEFF" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="388.0" y="514" fill="#6AAEFF" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">STAGE</text>
+<text x="480.0" y="538.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Render</text>
+<text x="480.0" y="557.0" fill="#6AAEFF" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">themed SVG, subset fonts</text>
+<rect x="668" y="240" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="668" y="240" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="676" y="248" width="43" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="697.5" y="258" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">BRANCH</text>
+<text x="788.0" y="282.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">touchmark</text>
+<text x="788.0" y="301.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">SVGs, history.json</text>
+<rect x="668" y="368" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="668" y="368" width="240" height="72" rx="6" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<rect x="676" y="376" width="43" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="697.5" y="386" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">COMMIT</text>
+<text x="788.0" y="410.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">README.md</text>
+<text x="788.0" y="429.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">blocks between markers</text>
+<rect x="668" y="496" width="240" height="72" rx="6" fill="#06080C"/>
+<rect x="668" y="496" width="240" height="72" rx="6" fill="#10151F" stroke="#8995AA" stroke-width="1"/>
+<rect x="676" y="504" width="40" height="14" rx="2" fill="none" stroke="#8995AA" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="696.0" y="514" fill="#8995AA" font-size="8" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">PAGE</text>
+<text x="788.0" y="538.0" fill="#E8EDF5" font-size="16" font-weight="600" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Your profile</text>
+<text x="788.0" y="557.0" fill="#8995AA" font-size="12" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">light and dark cards</text>
+<text x="664" y="96" fill="#8995AA" font-size="13" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Runs in your repository with</text>
+<text x="664" y="116" fill="#8995AA" font-size="13" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">your own token. No hosted service,</text>
+<text x="664" y="136" fill="#8995AA" font-size="13" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">no shared rate limit.</text>
+<text x="24" y="640" fill="#8995AA" font-size="14" font-style="italic" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">History is read back from the touchmark branch, so trends survive between runs.</text>
+<line x1="32" y1="676" x2="928" y2="676" stroke="rgba(232,237,245,0.12)" stroke-width="0.8"/>
+<text x="32" y="704" fill="#8995AA" font-size="9" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" letter-spacing="0.14em">LEGEND</text>
+<rect x="104" y="694" width="20" height="14" rx="3" fill="rgba(106,174,255,0.12)" stroke="#6AAEFF" stroke-width="1.2"/>
+<text x="132" y="706" fill="#E8EDF5" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Renderer</text>
+<rect x="221" y="694" width="20" height="14" rx="3" fill="#06080C" stroke="#E8EDF5" stroke-width="1"/>
+<text x="249" y="706" fill="#E8EDF5" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Touchmark stage or file</text>
+<rect x="446" y="694" width="20" height="14" rx="3" fill="#06080C" stroke="#8995AA" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="474" y="706" fill="#E8EDF5" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Third-party page</text>
+<rect x="621" y="694" width="20" height="14" rx="3" fill="#10151F" stroke="#8995AA" stroke-width="1"/>
+<text x="649" y="706" fill="#E8EDF5" font-size="12" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Yours</text>
+</svg>

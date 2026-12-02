@@ -6,11 +6,16 @@
 
 Every number links back to its source, and the cards are designed for people who decide whether to fund or hire you.
 
-[Quick start](#quick-start) · [Gallery](#gallery) · [How verification works](#how-verification-works) · [Configuration](docs/configuration.md) · [Metric definitions](docs/metrics.md)
+[Quick start](#quick-start) · [Gallery](#gallery) · [How it works](#how-it-works) · [Configuration](docs/configuration.md) · [Metric definitions](docs/metrics.md)
 
 </div>
 
 <br/>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-contributions-dark.svg">
+  <img alt="Contribution graph with an animated snake eating the active days" src="docs/gallery/instrument-contributions-light.svg" width="830">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-header-dark.svg">
@@ -99,11 +104,6 @@ Each card comes in two themes, with light and dark variants that follow the view
   <img alt="Product card with a live status check and an award with linked evidence" src="docs/gallery/instrument-project-relay-light.svg" width="830">
 </picture>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-contributions-dark.svg">
-  <img alt="Contribution graph for the last year with an animated snake eating the active days" src="docs/gallery/instrument-contributions-light.svg" width="830">
-</picture>
-
 ### Specsheet
 
 <picture>
@@ -134,6 +134,15 @@ Each card comes in two themes, with light and dark variants that follow the view
 | `achievements` | Awards, grants and selections, each tied to a public link. |
 | `stack` | Languages weighted by how much of each repository you actually wrote. |
 | `contributions` | Your contribution graph for the last year, with an animated snake that eats the active days and lets them grow back. |
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/system-architecture-dark.svg">
+  <img alt="Touchmark architecture: a scheduled workflow runs Touchmark, which collects public data, models history, renders cards and writes them to the touchmark branch and the README" src="docs/diagrams/system-architecture.svg">
+</picture>
+
+A scheduled workflow in your profile repository runs Touchmark with your own token. It collects public data, keeps a daily history on the `touchmark` branch, renders the cards and rewrites the blocks in your README. The [architecture page](docs/architecture.md) walks through a full run, the verification model and how trends build up over time.
 
 ## How verification works
 
