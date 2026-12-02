@@ -55,7 +55,10 @@ export class FontBook {
       buf.addText(text);
       buf.guessSegmentProperties();
       hb.shape(f.font, buf);
-      units = buf.getGlyphPositions().reduce((sum, p) => sum + p.xAdvance, 0) / f.upem;
+      const infos = buf.getGlyphInfos();
+      // Glyph 0 is .notdef: the character is missing and the browser will draw it with a wider fallback font,
+      // so count it as one em (full width) instead of the narrow .notdef box.
+      units = buf.getGlyphPositions().reduce((sum, p, i) => sum + (infos[i]?.codepoint === 0 ? f.upem : p.xAdvance), 0) / f.upem;
       this.cache.set(key, units);
     }
     return units * size;

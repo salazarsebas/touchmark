@@ -150,7 +150,7 @@ Each card comes in two themes, with light and dark variants that follow the view
 
 **Why a separate `touchmark` branch?** Other tools, such as the popular contribution snake, often force-replace their output branch. Touchmark keeps 400 days of history to compute trends, so it needs a branch nobody else overwrites.
 
-**Does it read private repositories?** No. Touchmark only reports public data, which anyone can check.
+**Does it read private repositories?** No. With the default token Touchmark only reports public data, which anyone can check, and merged pull requests are always restricted to public repositories. See [metric definitions](docs/metrics.md) for the one exception if you switch to a personal token.
 
 **Can I use it without touching my README?** Yes. Set `readme: ""` and reference the SVGs on the `touchmark` branch yourself.
 

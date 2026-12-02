@@ -24,4 +24,9 @@ jobs:
       - run: bun test
       - run: bun run build
       - name: Check dist is up to date
-        run: git diff --exit-code -- dist
+        run: |
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            git status --porcelain -- dist
+            echo "dist/ is out of date: run bun run build and commit the result."
+            exit 1
+          fi

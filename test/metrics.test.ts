@@ -82,7 +82,7 @@ describe("fetchRepo", () => {
 describe("fetchUser", () => {
   test("sums review contributions across yearly windows", async () => {
     const f = fakeFetch([
-      gql("createdAt", { user: { login: "salazarsebas", name: "Sebastián Salazar", createdAt: "2024-03-01T00:00:00Z", pullRequests: { totalCount: 1104 } } }),
+      gql("createdAt", { user: { login: "salazarsebas", name: "Sebastián Salazar", createdAt: "2024-03-01T00:00:00Z", pullRequests: { totalCount: 1104 } }, publicMerged: { issueCount: 976 } }),
       gql("contributionsCollection", {
         user: {
           y0: { totalPullRequestReviewContributions: 10 },
@@ -94,7 +94,8 @@ describe("fetchUser", () => {
     ]);
     const gh = new GitHub("t", { fetch: f.impl, sleep: noSleep });
     const u = await fetchUser(gh, "salazarsebas", new Date("2026-12-01T00:00:00Z"));
-    expect(u).toEqual({ login: "salazarsebas", name: "Sebastián Salazar", createdAt: "2024-03-01T00:00:00Z", mergedPrs: 1104, reviewsLifetime: 531, reviewsLastYear: 521 });
+    expect(u).toEqual({ login: "salazarsebas", name: "Sebastián Salazar", createdAt: "2024-03-01T00:00:00Z", mergedPrs: 976, reviewsLifetime: 531, reviewsLastYear: 521 });
+    expect(f.calls[0]!.body).toContain("is:public");
     const windows = f.calls[1]!.body.match(/y\d+: contributionsCollection/g);
     expect(windows?.length).toBe(3);
   });

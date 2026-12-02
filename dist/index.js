@@ -33890,7 +33890,8 @@ class FontBook {
       buf.addText(text);
       buf.guessSegmentProperties();
       shape(f.font, buf);
-      units = buf.getGlyphPositions().reduce((sum, p) => sum + p.xAdvance, 0) / f.upem;
+      const infos = buf.getGlyphInfos();
+      units = buf.getGlyphPositions().reduce((sum, p, i) => sum + (infos[i]?.codepoint === 0 ? f.upem : p.xAdvance), 0) / f.upem;
       this.cache.set(key, units);
     }
     return units * size;
@@ -40502,7 +40503,10 @@ function yearWindows(createdAt, now) {
   return out;
 }
 async function fetchUser(gh, login, now = new Date) {
-  const base = await gh.graphql(`query($login: String!) { user(login: $login) { login name createdAt pullRequests(states: MERGED) { totalCount } } }`, { login });
+  const base = await gh.graphql(`query($login: String!, $merged: String!) {
+      user(login: $login) { login name createdAt }
+      publicMerged: search(type: ISSUE, query: $merged, first: 0) { issueCount }
+    }`, { login, merged: `is:pr is:merged is:public author:${login}` });
   const windows = yearWindows(base.user.createdAt, now);
   const aliases = windows.map((w, i) => `y${i}: contributionsCollection(from: "${w.from}", to: "${w.to}") { totalPullRequestReviewContributions }`).join(`
 `);
@@ -40513,7 +40517,7 @@ async function fetchUser(gh, login, now = new Date) {
     login: base.user.login,
     name: base.user.name ?? base.user.login,
     createdAt: base.user.createdAt,
-    mergedPrs: base.user.pullRequests.totalCount,
+    mergedPrs: base.publicMerged.issueCount,
     reviewsLifetime: lifetime,
     reviewsLastYear: reviews.user.last?.totalPullRequestReviewContributions ?? 0
   };
@@ -40835,7 +40839,15 @@ function buildHeader(cfg, snap, hist) {
   const metrics = chosen.map((v) => view(v.label, v.raw, formatDelta(delta(hist, v.key, TREND_DAYS), TREND_DAYS)));
   const hosts = ["api.github.com", ...Object.keys(snap.packages).length ? [...new Set(Object.values(snap.packages).map((p) => hostOf(p.url)))] : []];
   const data = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts) };
-  const sources = [GITHUB_API, ...Object.values(snap.packages).map((p) => ({ label: hostOf(p.url) + "/" + p.name.split("/").pop(), url: p.url })), { label: "Metric definitions", url: DOCS_METRICS }];
+  const search = (q) => `https://github.com/search?q=${encodeURIComponent(q)}&type=pullrequests`;
+  const perMetric = {
+    contributors: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} contributors`, url: `${r.url}/graphs/contributors` })),
+    forks: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} forks`, url: `${r.url}/network/members` })),
+    merged_prs: [{ label: "Merged PRs", url: search(`is:pr is:merged author:${snap.user.login}`) }],
+    downloads: Object.values(snap.packages).map((p) => ({ label: `${hostOf(p.url)}/${p.name.split("/").pop()}`, url: p.url })),
+    reviews: [{ label: "Reviews", url: search(`is:pr reviewed-by:${snap.user.login}`) }]
+  };
+  const sources = [...cfg.header.metrics.flatMap((k) => perMetric[k]), { label: "Metric definitions", url: DOCS_METRICS }];
   return {
     key: "header",
     kind: "header",
@@ -41169,7 +41181,8 @@ function buildBlocks(models, base) {
 function applyBlocks(readme, blocks) {
   const used = new Set;
   const unknown = [];
-  const projectKeys = Object.keys(blocks).filter((k) => k.startsWith("project-"));
+  const explicit = new Set([...readme.matchAll(/<!-- touchmark:(project-[a-z0-9-]+) -->/g)].map((m) => m[1]));
+  const projectKeys = Object.keys(blocks).filter((k) => k.startsWith("project-") && !explicit.has(k));
   const text = readme.replace(MARKER, (whole, key) => {
     let content;
     if (key === "projects" && projectKeys.length) {
@@ -41642,7 +41655,7 @@ function renderStack(m, ctx) {
   body += `<clipPath id="tm-bar"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="10" rx="5"/></clipPath><g clip-path="url(#tm-bar)">`;
   for (const l of d.langs) {
     const lw = l.share * w;
-    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(lw + 0.5)}" height="10" fill="${l.color}"/>`;
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(lw + 0.5)}" height="10" fill="${esc2(l.color)}"/>`;
     bx += lw;
   }
   body += `</g>`;
@@ -41652,7 +41665,7 @@ function renderStack(m, ctx) {
   d.langs.forEach((l, i) => {
     const cx = x + i % cols * colW;
     const cy = y + Math.floor(i / cols) * 24;
-    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${l.color}"/>`;
+    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${esc2(l.color)}"/>`;
     body += text2(book, "sans-500", 13, cx + 16, cy, t.text, fitText(book, "sans-500", 13, l.name, colW - 80));
     body += text2(book, "mono-400", 11, cx + colW - 18, cy, t.muted, l.label, { anchor: "end" });
   });
