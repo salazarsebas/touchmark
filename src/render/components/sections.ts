@@ -12,7 +12,7 @@ interface Intro {
 }
 
 /** Shared intro block (eyebrow + headline). Returns the svg and the y where content can start. */
-function intro(ctx: RenderContext, o: Intro, panelHeightAfter = 0): { svg: string; y: number; x: number; w: number } {
+export function intro(ctx: RenderContext, o: Intro, panelHeightAfter = 0): { svg: string; y: number; x: number; w: number } {
   const { theme, t, book } = ctx;
   const sheet = isSheet(ctx);
   const x = sheet ? SHEET_INSET + 20 : theme.padding;
@@ -26,7 +26,7 @@ function intro(ctx: RenderContext, o: Intro, panelHeightAfter = 0): { svg: strin
   return { svg, y, x, w };
 }
 
-function finish(m: ComponentModel, ctx: RenderContext, body: string, bottom: number, footer: string): string {
+export function finish(m: ComponentModel, ctx: RenderContext, body: string, bottom: number, footer: string): string {
   const { theme, t } = ctx;
   return theme.frame({ width: WIDTH, height: Math.ceil(bottom + theme.footerHeight), t, body, title: m.title, desc: m.alt, footer: { left: footer, right: snapshotLabel(ctx) } });
 }

@@ -99,6 +99,11 @@ Each card comes in two themes, with light and dark variants that follow the view
   <img alt="Product card with a live status check and an award with linked evidence" src="docs/gallery/instrument-project-relay-light.svg" width="830">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-contributions-dark.svg">
+  <img alt="Contribution graph for the last year with an animated snake eating the active days" src="docs/gallery/instrument-contributions-light.svg" width="830">
+</picture>
+
 ### Specsheet
 
 <picture>
@@ -128,6 +133,7 @@ Each card comes in two themes, with light and dark variants that follow the view
 | `footprint` | External repositories where your pull requests were merged, ranked by relevance rather than count. |
 | `achievements` | Awards, grants and selections, each tied to a public link. |
 | `stack` | Languages weighted by how much of each repository you actually wrote. |
+| `contributions` | Your contribution graph for the last year, with an animated snake that eats the active days and lets them grow back. |
 
 ## How verification works
 

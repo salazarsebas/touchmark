@@ -1,4 +1,5 @@
 import type { Config } from "../config/schema";
+import { type Calendar, fetchCalendar } from "./calendar";
 import { fetchFootprint, type Footprint } from "./footprint";
 import { type GitHub, NotFoundError } from "./github";
 import { fetchRepo, fetchUser } from "./metrics";
@@ -15,6 +16,8 @@ export interface Snapshot {
   footprint: Footprint;
   stack: LangShare[];
   urls: Record<string, boolean>;
+  /** Contribution calendar for the last year; absent in snapshots taken before v1.1. */
+  calendar?: Calendar;
 }
 
 export const packageKey = (p: { registry: string; name: string }) => `${p.registry}:${p.name}`;
@@ -101,6 +104,13 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     warnings.push(`Could not refresh the language stack (${(e as Error).message}).`);
   }
 
+  let calendar: Calendar | undefined = prev.calendar;
+  try {
+    calendar = await fetchCalendar(gh, login);
+  } catch (e) {
+    warnings.push(`Could not refresh the contribution calendar (${(e as Error).message}).`);
+  }
+
   const urls: Record<string, boolean> = {};
   const toCheck = [...cfg.projects.flatMap((p) => (p.url ? [p.url] : [])), ...cfg.achievements.map((a) => a.evidence)];
   await Promise.all(
@@ -110,5 +120,5 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     }),
   );
 
-  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls }, warnings };
+  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...(calendar ? { calendar } : {}) }, warnings };
 }

@@ -304,6 +304,39 @@ function buildStack(snap: Snapshot): ComponentModel | null {
   };
 }
 
+export interface ContributionsData {
+  weeks: number[][];
+  total: string;
+  months: { week: number; label: string }[];
+  footer: string;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function buildContributions(snap: Snapshot): ComponentModel | null {
+  const cal = snap.calendar;
+  if (!cal || !cal.weeks.length || cal.total === 0) return null;
+  const start = Date.parse(cal.start);
+  const months: { week: number; label: string }[] = [];
+  let last = -1;
+  cal.weeks.forEach((_, w) => {
+    const m = new Date(start + w * 7 * 86_400_000).getUTCMonth();
+    if (m !== last && w < cal.weeks.length - 2) months.push({ week: w, label: MONTHS[m]! });
+    last = m;
+  });
+  if (months[0]?.week === 0 && months[1] && months[1].week < 3) months.shift(); // avoid two labels crowding the left edge
+  const login = snap.user.login;
+  return {
+    key: "contributions",
+    kind: "contributions",
+    title: "Contributions in the last year",
+    alt: `${roundForAlt(cal.total)} contributions in the last year, with an animated snake eating the contribution graph`,
+    link: `https://github.com/${login}`,
+    sources: [{ label: "Contribution graph", url: `https://github.com/${login}` }],
+    data: { weeks: cal.weeks, total: formatNumber(cal.total), months, footer: footerSources(["api.github.com"]) } satisfies ContributionsData,
+  };
+}
+
 export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildResult {
   const warnings: string[] = [];
   const models: ComponentModel[] = [buildHeader(cfg, snap, hist)];
@@ -311,6 +344,6 @@ export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildRe
     const m = buildProject(cfg, p, i, snap, hist, warnings);
     if (m) models.push(m);
   });
-  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap)]) if (m) models.push(m);
+  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap)]) if (m) models.push(m);
   return { models, warnings };
 }

@@ -36,6 +36,10 @@ Repositories where you have at least one merged pull request, found with `is:pr 
 
 For each repository you own (public, not a fork) plus the ones you maintain or contributed to, every language's byte count is multiplied by your share of commits on the default branch, then summed. Notebooks, markup and build files (Jupyter Notebook, HTML, CSS, SCSS, Less, Makefile, Dockerfile and similar) are ignored because they measure output rather than code you wrote.
 
+## Contributions
+
+The contribution graph is GitHub's own contribution calendar for the last year (`contributionsCollection.contributionCalendar`), with the same five intensity levels GitHub uses on your profile. The total is `totalContributions` from the same calendar, so it matches what anyone sees on your profile page.
+
 ## Evidence
 
 Achievements come from your config, so they are labelled **Evidence**, never **Verified**. Each one must link to a public `https://` page. Touchmark checks the link on every run. A 404, 410, server error or network failure removes the entry's check mark and logs a warning. Some hosts (DoraHacks, X, LinkedIn) refuse automated requests with 403, 405 or 429 even though the page is public; those still count as reachable.
