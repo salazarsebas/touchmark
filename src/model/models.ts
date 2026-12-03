@@ -38,6 +38,8 @@ export interface HeaderData {
   thesis: string;
   metrics: MetricView[];
   footer: string;
+  /** ASCII rows drawn beside the name when the portrait is placed in the header. */
+  portrait?: string[];
 }
 
 export interface ProjectData {
@@ -65,6 +67,8 @@ export interface ComponentModel {
   link?: string;
   sources: Source[];
   data: unknown;
+  /** Display width in the README, when the card is narrower than the default 830. */
+  width?: number;
 }
 
 export interface BuildResult {
@@ -94,7 +98,7 @@ function buildHeader(cfg: Config, snap: Snapshot, hist: History): ComponentModel
   const chosen = cfg.header.metrics.filter((k) => !(k === "downloads" && Object.keys(snap.packages).length === 0)).map((k) => values[k]);
   const metrics = chosen.map((v) => view(v.label, v.raw, formatDelta(delta(hist, v.key, TREND_DAYS), TREND_DAYS)));
   const hosts = ["api.github.com", ...(Object.keys(snap.packages).length ? [...new Set(Object.values(snap.packages).map((p) => hostOf(p.url)))] : [])];
-  const data: HeaderData = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts) };
+  const data: HeaderData = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts), ...(cfg.portrait?.header && snap.portrait ? { portrait: snap.portrait.rows } : {}) };
   const search = (q: string) => `https://github.com/search?q=${encodeURIComponent(q)}&type=pullrequests`;
   const perMetric: Record<HeaderMetricKey, Source[]> = {
     contributors: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} contributors`, url: `${r.url}/graphs/contributors` })),
@@ -337,6 +341,28 @@ function buildContributions(snap: Snapshot): ComponentModel | null {
   };
 }
 
+export interface PortraitData {
+  rows: string[];
+  login: string;
+  footer: string;
+}
+
+function buildPortrait(cfg: Config, snap: Snapshot): ComponentModel | null {
+  if (!cfg.portrait || !snap.portrait?.rows.length) return null;
+  const login = snap.user.login;
+  const avatar = snap.portrait.source === "avatar";
+  return {
+    key: "portrait",
+    kind: "portrait",
+    title: `${cfg.profile.name}, portrait`,
+    alt: `ASCII portrait of ${cfg.profile.name}`,
+    link: `https://github.com/${login}`,
+    sources: [{ label: avatar ? "GitHub avatar" : "Portrait image", url: avatar ? `https://github.com/${login}` : `https://github.com/${login}/${login}/blob/HEAD/${snap.portrait.source.replace(/^\.\//, "")}` }],
+    width: 400,
+    data: { rows: snap.portrait.rows, login, footer: `SRC ${avatar ? "GitHub avatar" : snap.portrait.source}` } satisfies PortraitData,
+  };
+}
+
 export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildResult {
   const warnings: string[] = [];
   const models: ComponentModel[] = [buildHeader(cfg, snap, hist)];
@@ -344,6 +370,6 @@ export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildRe
     const m = buildProject(cfg, p, i, snap, hist, warnings);
     if (m) models.push(m);
   });
-  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap)]) if (m) models.push(m);
+  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap), buildPortrait(cfg, snap)]) if (m) models.push(m);
   return { models, warnings };
 }

@@ -18,8 +18,8 @@ Every number links back to its source, and the cards are designed for people who
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-header-dark.svg">
-  <img alt="Example header card: name, role, thesis and four verified metrics" src="docs/gallery/instrument-header-light.svg" width="830">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-header-portrait-dark.svg">
+  <img alt="Example header card with an ASCII portrait beside the name, role, thesis and four verified metrics" src="docs/gallery/instrument-header-portrait-light.svg" width="830">
 </picture>
 
 <picture>
@@ -90,6 +90,11 @@ Each card comes in two themes, with light and dark variants that follow the view
 ### Instrument (default)
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-header-dark.svg">
+  <img alt="Classic header card without a portrait: name, role, thesis and four verified metrics" src="docs/gallery/instrument-header-light.svg" width="830">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-maintainer-dark.svg">
   <img alt="Maintainer card: pull request reviews, third-party pull requests merged and contributors" src="docs/gallery/instrument-maintainer-light.svg" width="830">
 </picture>
@@ -105,6 +110,11 @@ Each card comes in two themes, with light and dark variants that follow the view
 </picture>
 
 ### Specsheet
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/specsheet-header-portrait-dark.svg">
+  <img alt="Specsheet header card with an ASCII portrait" src="docs/gallery/specsheet-header-portrait-light.svg" width="830">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/specsheet-project-orbit-dark.svg">
@@ -133,6 +143,7 @@ Each card comes in two themes, with light and dark variants that follow the view
 | `footprint` | External repositories where your pull requests were merged, ranked by relevance rather than count. |
 | `achievements` | Awards, grants and selections, each tied to a public link. |
 | `stack` | Languages weighted by how much of each repository you actually wrote. |
+| `portrait` | Your avatar or a photo drawn in ASCII and typed in row by row. It also goes inside the header with `portrait.header`. |
 | `contributions` | Your contribution graph for the last year, with an animated snake that eats the active days and lets them grow back. |
 
 ## How it works

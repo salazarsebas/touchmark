@@ -7,6 +7,8 @@ import { appendSnapshot, type History } from "../src/history/history";
 import { buildModels } from "../src/model/models";
 import { FontBook } from "../src/render/fonts";
 import { renderComponent } from "../src/render/render";
+import { toAscii } from "../src/data/portrait";
+import type { RGBAImage } from "../src/data/image";
 
 const out = join(import.meta.dir, "..", "docs", "gallery");
 mkdirSync(out, { recursive: true });
@@ -85,4 +87,44 @@ for (const theme of ["instrument", "specsheet"] as const)
       const svg = await renderComponent(m, { theme, mode, accent: "blue", animations: true, book, snapshotDate: "2026-12-01" });
       writeFileSync(join(out, `${theme}-${m.key}-${mode}.svg`), svg);
     }
-console.log(`wrote ${models.length * 4} files to docs/gallery`);
+
+/** A fictional illustrated bust on a flat backdrop, so the gallery portrait is nobody real. */
+function bust(size = 360): RGBAImage {
+  const data = new Uint8Array(size * size * 4);
+  const c = size / 2;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let v = 244; // backdrop
+      const head = ((x - c) / (size * 0.2)) ** 2 + ((y - size * 0.4) / (size * 0.25)) ** 2;
+      const shoulders = y > size * 0.7 && Math.abs(x - c) < size * 0.16 + (y - size * 0.7) * 1.25;
+      const neck = y > size * 0.58 && y < size * 0.75 && Math.abs(x - c) < size * 0.075;
+      if (shoulders) v = 46 + ((x - c) / size) * 50 + (y > size * 0.74 && Math.abs(x - c) < size * 0.06 ? 120 : 0);
+      else if (neck) v = 150 - (x - c) * 0.6;
+      if (head < 1) {
+        const light = 1 - Math.max(0, (x - (c - size * 0.08)) / (size * 0.3));
+        v = 120 + 95 * light * (1 - head * 0.4);
+        const hair = y < size * 0.27 + Math.abs(x - c) * 0.35 || (Math.abs(x - c) > size * 0.15 && y < size * 0.45);
+        if (hair) v = 38 + 30 * light;
+        for (const ex of [c - size * 0.075, c + size * 0.075]) {
+          if (((x - ex) / (size * 0.03)) ** 2 + ((y - size * 0.4) / (size * 0.017)) ** 2 < 1) v = 30;
+          if (Math.abs(x - ex) < size * 0.045 && Math.abs(y - size * 0.355) < size * 0.006) v = 55;
+        }
+        if (Math.abs(x - c) < size * 0.012 && y > size * 0.41 && y < size * 0.49) v -= 45;
+        if (((x - c) / (size * 0.06)) ** 2 + ((y - size * 0.54) / (size * 0.012)) ** 2 < 1) v = 70;
+      }
+      const px = Math.max(0, Math.min(255, Math.round(v)));
+      data.set([px, px, px, 255], (y * size + x) * 4);
+    }
+  return { width: size, height: size, data };
+}
+
+const withPortrait = { ...cfg, portrait: { image: "avatar", columns: 56, header: true } };
+const portraitSnap = { ...latest, portrait: { source: "avatar", rows: toAscii(bust(), { columns: 56 }) } };
+const extra = buildModels(withPortrait, portraitSnap, history).models.filter((m) => m.kind === "header" || m.kind === "portrait");
+for (const theme of ["instrument", "specsheet"] as const)
+  for (const mode of ["dark", "light"] as const)
+    for (const m of extra) {
+      const svg = await renderComponent(m, { theme, mode, accent: "blue", animations: true, book, snapshotDate: "2026-12-01" });
+      writeFileSync(join(out, `${theme}-${m.kind === "header" ? "header-portrait" : "portrait"}-${mode}.svg`), svg);
+    }
+console.log(`wrote ${(models.length + extra.length) * 4} files to docs/gallery`);

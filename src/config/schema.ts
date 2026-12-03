@@ -11,7 +11,7 @@ export type Accent = (typeof ACCENTS)[number];
 export type MetricKey = (typeof METRIC_KEYS)[number];
 export type HeaderMetricKey = (typeof HEADER_METRIC_KEYS)[number];
 export type Evidence = (typeof EVIDENCE)[number];
-export type ComponentKind = "header" | "project" | "maintainer" | "footprint" | "achievements" | "stack" | "contributions";
+export type ComponentKind = "header" | "project" | "maintainer" | "footprint" | "achievements" | "stack" | "contributions" | "portrait";
 
 const repoName = z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must look like owner/repo");
 const httpsUrl = z.string().url().refine((u) => u.startsWith("https://"), "must be an https:// URL");
@@ -64,6 +64,14 @@ export const configSchema = z
       .default({ metrics: ["contributors", "forks", "merged_prs", "downloads"] }),
     projects: z.array(projectInput).default([]),
     achievements: z.array(achievement).default([]),
+    portrait: z
+      .object({
+        image: text.default("avatar"),
+        columns: z.number().int().min(24).max(96).default(56),
+        header: z.boolean().default(true),
+      })
+      .strict()
+      .optional(),
     footprint: z.object({ limit: z.number().int().min(1).max(12).default(6), pin: z.array(repoName).default([]) }).strict().default({ limit: 6, pin: [] }),
     stack: z
       .object({ limit: z.number().int().min(1).max(12).default(8), include: z.array(repoName).default([]), exclude: z.array(repoName).default([]) })

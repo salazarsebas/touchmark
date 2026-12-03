@@ -51,7 +51,7 @@ export async function run(o: RunOptions = {}): Promise<RunResult> {
   const history = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/history.json`, token)) ?? "[]") as History;
   const previous = JSON.parse((await readBranchFile(cwd, branch, `${OUTPUT_DIR}/snapshot.json`, token)) ?? "null") as Snapshot | null;
 
-  const { snapshot, warnings } = await collectSnapshot(cfg, gh, login, { ...(previous ? { previous } : {}), ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.now ? { now: o.now } : {}) });
+  const { snapshot, warnings } = await collectSnapshot(cfg, gh, login, { ...(previous ? { previous } : {}), ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.now ? { now: o.now } : {}), cwd });
   const nextHistory = appendSnapshot(history, snapshot, historyExtras(cfg, snapshot));
   const built = buildModels(cfg, snapshot, nextHistory);
   warnings.push(...built.warnings);
