@@ -1,21 +1,54 @@
 import type { ComponentModel, ProjectData } from "../../model/models";
 import { achievementRows } from "./rows";
 import { sparkline } from "../sparkline";
-import { measureSpaced, n, text } from "../svg";
+import { esc, measureSpaced, n, text } from "../svg";
 import { fitText, wrapText } from "../text";
 import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, WIDTH } from "./context";
 
 const SPARK_W = 230;
 const SPARK_H = 56;
 
+/** "LIVE ON TESTNET · WRITZ.XYZ" when the project declares a network, "LIVE · HOST" otherwise. */
+function statusLabel(d: ProjectData): string {
+  return `${d.network ? `LIVE ON ${d.network.toUpperCase()}` : "LIVE"} · ${(d.host ?? "").toUpperCase()}`;
+}
+
 function statusWidth(d: ProjectData, ctx: RenderContext): number {
-  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, `LIVE · ${d.host.toUpperCase()}`, 1.1) + 20 : 0;
+  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, statusLabel(d), 1.1) + 20 : 0;
+}
+
+const AV = 11;
+
+/** A row of team members: avatar and @login, wrapping before it runs out of width. Returns its height. */
+function teamRow(d: ProjectData, ctx: RenderContext, x: number, y: number, w: number, id: string): { svg: string; height: number } {
+  const { t, book } = ctx;
+  if (!d.team.length) return { svg: "", height: 0 };
+  let svg = text(book, "mono-400", 10, x, y + 4, t.muted, "TEAM", { spacing: 1 });
+  const x0 = x + measureSpaced(book, "mono-400", 10, "TEAM", 1) + 22;
+  let cx = x0;
+  let cy = y;
+  d.team.forEach((p, i) => {
+    const label = `@${p.login}`;
+    const itemW = AV * 2 + 8 + book.measure("mono-400", 11, label) + 22;
+    if (cx + itemW > x + w && cx > x0) {
+      cx = x0;
+      cy += 30;
+    }
+    const ax = cx + AV;
+    svg += p.avatar
+      ? `<clipPath id="${id}${i}"><circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}"/></clipPath><image href="${esc(p.avatar)}" x="${n(ax - AV)}" y="${n(cy - AV)}" width="${AV * 2}" height="${AV * 2}" clip-path="url(#${id}${i})" preserveAspectRatio="xMidYMid slice"/>`
+      : `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="${t.accentSoft}"/>`;
+    svg += `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="none" stroke="${t.border}"/>`;
+    svg += text(book, "mono-400", 11, cx + AV * 2 + 8, cy + 4, t.text, label);
+    cx += itemW;
+  });
+  return { svg, height: cy - y + 30 };
 }
 
 function statusTag(d: ProjectData, ctx: RenderContext, x: number, y: number): string {
   const { t, book } = ctx;
   if (!d.live || !d.host) return "";
-  const label = `LIVE · ${d.host.toUpperCase()}`;
+  const label = statusLabel(d);
   const w = measureSpaced(book, "mono-400", 10.5, label, 1.1);
   return (
     `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.positive}" fill-opacity=".2" class="tm-pulse"/>` +
@@ -30,7 +63,7 @@ export function renderProject(m: ComponentModel, ctx: RenderContext): string {
 }
 
 function eyebrowText(d: ProjectData): string {
-  return [d.code, ...d.stack].join(" · ");
+  return [d.code, ...d.stack, ...(d.network && !d.live ? [d.network.toUpperCase()] : [])].join(" · ");
 }
 
 function renderInstrument(m: ComponentModel, d: ProjectData, ctx: RenderContext): string {
@@ -76,6 +109,12 @@ function renderInstrument(m: ComponentModel, d: ProjectData, ctx: RenderContext)
     body += rows.svg;
     y += rows.height - 4;
   }
+  if (d.team.length) {
+    body += theme.divider({ x1: P, x2: right, y, t });
+    const team = teamRow(d, ctx, P, y + 26, WIDTH - P * 2, "tm-tm");
+    body += team.svg;
+    y += team.height + 12;
+  }
   const height = Math.ceil(y + theme.footerHeight);
   return theme.frame({ width: WIDTH, height, t, body, title: m.title, desc: m.alt, footer: { left: d.footer, right: snapshotLabel(ctx) } });
 }
@@ -95,7 +134,7 @@ function renderSheet(m: ComponentModel, d: ProjectData, ctx: RenderContext): str
   let left = "";
   let y = I + 30;
   const live = statusWidth(d, ctx);
-  left += theme.eyebrow({ x: px, y, t, text: d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...(live ? { maxWidth: leftW - 36 - live - 24 } : {}) });
+  left += theme.eyebrow({ x: px, y, t, text: d.network && !d.live ? `${d.code} · ${d.network.toUpperCase()}` : d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...(live ? { maxWidth: leftW - 36 - live - 24 } : {}) });
   if (d.live) left += statusTag(d, ctx, I + leftW - 16, y);
   y += 36;
   left += text(book, "sans-600", 26, px, y, t.text, fitText(book, "sans-600", 26, d.name, leftW - 40), { spacing: -0.5 });
@@ -149,6 +188,13 @@ function renderSheet(m: ComponentModel, d: ProjectData, ctx: RenderContext): str
     body += theme.panel({ x: I, y: top, w: WIDTH - I * 2, h: rowsH, t });
     body += achievementRows(d.achievements, ctx, I + 20, top + 26, WIDTH - I * 2 - 40).svg;
     bottom = top + rowsH;
+  }
+
+  if (d.team.length) {
+    const top = bottom + G;
+    const team = teamRow(d, ctx, I + 20, top + 25, WIDTH - I * 2 - 40, "tm-tm");
+    body += theme.panel({ x: I, y: top, w: WIDTH - I * 2, h: team.height + 20, t }) + team.svg;
+    bottom = top + team.height + 20;
   }
 
   const height = Math.ceil(bottom + theme.footerHeight + 4);

@@ -43,18 +43,21 @@ describe("maintainer", () => {
     expect(svg).toContain(">1,016<");
     expect(svg).toContain(">521<");
     expect(svg).toContain(">674<"); // 521 + 153 third-party merged PRs
-    expect(svg).toContain("akkuea/akkuea");
+    expect(svg).toContain(">akkuea<");
     expect(m.alt).toContain("1k+ pull request reviews");
   });
 });
 
-test("maintainer breakdown hides repositories without outside contributors", () => {
+test("maintainer breakdown lists repositories without outside contributors last", () => {
   const cfg = fixtureConfig();
   cfg.maintained.push("me/solo");
   const s = snapWithExtras();
   s.repos["me/solo"] = { fullName: "me/solo", url: "https://github.com/me/solo", description: "", stars: 5, forks: 1, releases: 0, contributors: [], mergedPrs: 0, thirdPartyMergedPrs: 0 };
   const m = buildModels(cfg, s, fixtureHistory(1)).models.find((x) => x.key === "maintainer")!;
-  expect((m.data as { repos: { name: string }[] }).repos.map((r) => r.name)).not.toContain("me/solo");
+  // Solo repositories stay in the breakdown (rendered as "solo") so the card covers every maintained repo.
+  const repos = (m.data as { repos: { name: string; contributors: number }[] }).repos;
+  expect(repos.find((r) => r.name === "solo")?.contributors).toBe(0);
+  expect(repos.at(-1)!.name).toBe("solo");
 });
 
 describe("footprint", () => {

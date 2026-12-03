@@ -36,3 +36,22 @@ export function formatCompact(v: number): string {
   if (v < 100_000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}k`;
   return `${Math.round(v / 1000)}k`;
 }
+
+/**
+ * Removes emoji and their joiners. The bundled fonts have no emoji, and a fallback glyph would break the
+ * card's typography (or render as an empty box), so descriptions pulled from GitHub are cleaned first.
+ */
+export function plain(s: string): string {
+  return s
+    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍︎️⃣]/gu, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/** Hours as a short duration: "45m", "16h", "3.5d". */
+export function formatHours(h: number): string {
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))}m`;
+  if (h < 48) return `${Math.round(h)}h`;
+  const d = h / 24;
+  return `${d < 10 ? Math.round(d * 10) / 10 : Math.round(d)}d`;
+}

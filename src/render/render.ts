@@ -4,6 +4,7 @@ import { renderHeader } from "./components/header";
 import { renderProject } from "./components/project";
 import { renderContributions } from "./components/contributions";
 import { renderPortrait } from "./components/portrait";
+import { renderFocus, renderNotable } from "./components/focus";
 import { renderAchievements, renderFootprint, renderMaintainer, renderStack } from "./components/sections";
 import type { RenderContext } from "./components/context";
 import type { FontBook } from "./fonts";
@@ -30,6 +31,8 @@ export const RENDERERS: Partial<Record<ComponentKind, Renderer>> = {
   stack: renderStack,
   contributions: renderContributions,
   portrait: renderPortrait,
+  focus: renderFocus,
+  notable: renderNotable,
 };
 
 const BASE_STYLE = ".tm-num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum'}";

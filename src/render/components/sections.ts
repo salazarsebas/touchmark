@@ -1,4 +1,5 @@
 import type { AchievementsData, ComponentModel, FootprintData, MaintainerData, StackData } from "../../model/models";
+import { formatNumber } from "../../model/format";
 import { esc, n, text } from "../svg";
 import { fitText } from "../text";
 import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, WIDTH } from "./context";
@@ -35,8 +36,7 @@ export function renderMaintainer(m: ComponentModel, ctx: RenderContext): string 
   const d = m.data as MaintainerData;
   const { theme, t, book } = ctx;
   const sheet = isSheet(ctx);
-  const people = d.metrics[3]?.value ?? "";
-  const head = intro(ctx, { eyebrow: "Maintainer · Technical leadership", headline: `Reviewing and merging work from ${people} contributors`, verified: true });
+  const head = intro(ctx, { eyebrow: "Maintainer · Technical leadership", headline: `Maintaining projects built by ${formatNumber(d.people)} contributors`, verified: true });
   let body = head.svg;
   let y = head.y + 8;
 
@@ -65,25 +65,33 @@ export function renderMaintainer(m: ComponentModel, ctx: RenderContext): string 
   body += text(book, "mono-400", 10, px, y, t.muted, "CONTRIBUTORS BY REPOSITORY", { spacing: 1 });
   y += 12;
   let bx = px;
-  const segs = d.repos.map((r, i) => {
+  const shown = d.repos.slice(0, 6);
+  const ops = shown.map((_, i) => Math.max(0.28, 1 - i * 0.18));
+  shown.forEach((r, i) => {
+    if (!r.contributors) return;
     const w = (r.contributors / total) * pw;
-    const op = Math.max(0.28, 1 - i * 0.28);
-    const s = `<rect x="${n(bx)}" y="${n(y)}" width="${n(Math.max(2, w - 2))}" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(op)}"/>`;
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(Math.max(2, w - 2))}" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(ops[i]!)}"/>`;
     bx += w;
-    return { s, op };
   });
-  body += segs.map((s) => s.s).join("");
   y += 30;
-  const colW = pw / Math.min(3, Math.max(1, d.repos.length));
-  d.repos.slice(0, 6).forEach((r, i) => {
-    const cx = px + (i % 3) * colW;
-    const cy = y + Math.floor(i / 3) * 22;
-    body += `<rect x="${n(cx)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(segs[i]!.op)}"/>`;
-    const count = `${r.contributors}`;
-    body += text(book, "mono-400", 11, cx + 16, cy, t.text, fitText(book, "mono-400", 11, r.name, colW - 70));
-    body += text(book, "mono-400", 11, cx + colW - 20, cy, t.muted, count, { anchor: "end" });
+  // Every maintained repository is listed, including ones nobody else has committed to yet ("solo").
+  const cols = Math.min(3, Math.max(1, shown.length));
+  const colW = pw / cols;
+  const withTime = shown.some((r) => r.mergeTime);
+  const rowH = withTime ? 38 : 22;
+  shown.forEach((r, i) => {
+    const cx = px + (i % cols) * colW;
+    const cy = y + Math.floor(i / cols) * rowH;
+    const solo = r.contributors === 0;
+    body += `<rect x="${n(cx)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${solo ? t.faint : t.accent}" fill-opacity="${n(solo ? 1 : ops[i]!)}"/>`;
+    const count = solo ? "solo" : formatNumber(r.contributors);
+    const countW = book.measure("mono-400", 11, count);
+    const right = cx + colW - (i % cols === cols - 1 ? 0 : 24);
+    body += text(book, "mono-400", 11, cx + 16, cy, t.text, fitText(book, "mono-400", 11, r.name, right - cx - 16 - countW - 14));
+    body += text(book, "mono-400", 11, right, cy, t.muted, count, { anchor: "end" });
+    if (r.mergeTime) body += text(book, "mono-400", 10, cx + 16, cy + 16, t.muted, `MEDIAN MERGE ${r.mergeTime.toUpperCase()} · 90D`, { spacing: 0.6 });
   });
-  y += Math.ceil(Math.min(6, d.repos.length) / 3) * 22 - 6;
+  y += Math.ceil(shown.length / cols) * rowH - 6;
   if (sheet) {
     
     body = theme.panel({ x: SHEET_INSET, y: blockTop + SHEET_GAP, w: WIDTH - SHEET_INSET * 2, h: y - blockTop + 8, t }).concat(body);

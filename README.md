@@ -147,6 +147,8 @@ Each card comes in two themes, with light and dark variants that follow the view
 | `achievements` | Awards, grants and selections, each tied to a public link. |
 | `stack` | Languages weighted by how much of each repository you actually wrote. |
 | `portrait` | Your avatar or a photo drawn in ASCII and typed in row by row. It also goes inside the header with `portrait.header`. |
+| `focus` | Where your public work went over the last 90 days, by repository. |
+| `notable` | Pull requests you choose to highlight, with their size and merge date. |
 | `contributions` | Your contribution graph for the last year, with an animated snake that eats the active days and lets them grow back. |
 
 ## How it works

@@ -18,7 +18,7 @@ interface SearchPage {
   search: {
     issueCount: number;
     pageInfo: { hasNextPage: boolean; endCursor: string | null };
-    nodes: { repository?: { nameWithOwner: string; url: string; stargazerCount: number; owner: { login: string; avatarUrl: string } } }[];
+    nodes: { repository?: { nameWithOwner: string; url: string; stargazerCount: number; pushedAt: string | null; isArchived: boolean; owner: { login: string; avatarUrl: string } } }[];
   };
 }
 
@@ -26,12 +26,14 @@ const QUERY = `query($q: String!, $after: String) {
   search(type: ISSUE, query: $q, first: 100, after: $after) {
     issueCount
     pageInfo { hasNextPage endCursor }
-    nodes { ... on PullRequest { repository { nameWithOwner url stargazerCount owner { login avatarUrl } } } }
+    nodes { ... on PullRequest { repository { nameWithOwner url stargazerCount pushedAt isArchived owner { login avatarUrl } } } }
   }
 }`;
 
 const SEARCH_CAP = 1000;
 const DAY = 86_400_000;
+/** Repositories with no push in this many days are not featured. */
+const STALE_DAYS = 365;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 type Node = NonNullable<SearchPage["search"]["nodes"][number]["repository"]>;
@@ -67,7 +69,7 @@ async function toDataUri(url: string, fetchImpl: typeof fetch): Promise<string> 
 export async function fetchFootprint(
   gh: GitHub,
   login: string,
-  exclude: { owners: string[]; repos: string[]; since: string; until: string },
+  exclude: { owners: string[]; repos: string[]; since: string; until: string; hide?: string[]; now?: number },
   pin: string[],
   limit: number,
   fetchImpl: typeof fetch = fetch,
@@ -87,11 +89,18 @@ export async function fetchFootprint(
   }
 
   const pinIndex = new Map(pin.map((p, i) => [p.toLowerCase(), i]));
-  const ranked = [...byRepo.entries()].sort(([ka, a], [kb, b]) => {
-    const pa = pinIndex.get(ka) ?? Infinity;
-    const pb = pinIndex.get(kb) ?? Infinity;
-    return pa !== pb ? pa - pb : b.node.stargazerCount - a.node.stargazerCount;
-  });
+  const hidden = new Set((exclude.hide ?? []).map((r) => r.toLowerCase()));
+  const stale = (exclude.now ?? Date.now()) - STALE_DAYS * DAY;
+  // Pins first, in order. Then depth of work (merged PRs), then stars. Archived or long-idle projects
+  // still count toward the total but aren't featured, so the card shows where the work is alive.
+  const ranked = [...byRepo.entries()]
+    .filter(([k, { node }]) => !hidden.has(k) && (pinIndex.has(k) || (!node.isArchived && (!node.pushedAt || Date.parse(node.pushedAt) >= stale))))
+    .sort(([ka, a], [kb, b]) => {
+      const pa = pinIndex.get(ka) ?? Infinity;
+      const pb = pinIndex.get(kb) ?? Infinity;
+      if (pa !== pb) return pa - pb;
+      return b.count - a.count || b.node.stargazerCount - a.node.stargazerCount;
+    });
 
   const top = await Promise.all(
     ranked.slice(0, limit).map(async ([, { node, count }]) => ({

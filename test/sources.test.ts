@@ -54,9 +54,10 @@ describe("footprint", () => {
     const gh = new GitHub("t", { fetch: f.impl, sleep: noSleep });
     const fp = await fetchFootprint(gh, "salazarsebas", { owners: ["akkuea"], repos: ["stellar-zk/stellar-zk"], since: "2023-01-01", until: "2026-12-01" }, [], 6, f.impl);
     expect(queries.length).toBeGreaterThanOrEqual(3);
-    expect(fp.top.map((e) => e.fullName)).toEqual(["electric-capital/open-dev-data", "stellar/freighter"]);
-    expect(fp.top[1]!.mergedPrs).toBe(2);
-    expect(fp.top[0]!.ownerAvatar.startsWith("data:image/png;base64,")).toBe(true);
+    // Ranked by depth of work first, so two merged PRs outrank a single PR in a bigger repository.
+    expect(fp.top.map((e) => e.fullName)).toEqual(["stellar/freighter", "electric-capital/open-dev-data"]);
+    expect(fp.top[0]!.mergedPrs).toBe(2);
+    expect(fp.top[1]!.ownerAvatar.startsWith("data:image/png;base64,")).toBe(true);
     expect(fp.totalRepos).toBe(2);
   });
 

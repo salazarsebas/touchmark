@@ -31,6 +31,7 @@ projects:
     evidence: product
     achievements: [grant]
     stack: [TypeScript, Workers]
+    network: mainnet
 achievements:
   - { id: grant, date: 2026-06, title: Open infrastructure grant, issuer: Example Foundation, evidence: "https://example.com/grant" }
   - { id: prize, date: 2026-02-20, title: "1st place, systems track", issuer: Example Hackathon, evidence: "https://example.com/prize" }
@@ -51,7 +52,7 @@ function snap(date: string, i: number): Snapshot {
       top: [
         { fullName: "tokio-rs/tokio", url: "", stars: 28900, mergedPrs: 12, ownerAvatar: "" },
         { fullName: "rust-lang/cargo", url: "", stars: 13100, mergedPrs: 4, ownerAvatar: "" },
-        { fullName: "bytecodealliance/wasmtime", url: "", stars: 16200, mergedPrs: 7, ownerAvatar: "" },
+        { fullName: "maraquinn/wasm-host", url: "", stars: 16200, mergedPrs: 7, ownerAvatar: "" },
         { fullName: "denoland/deno", url: "", stars: 101000, mergedPrs: 2, ownerAvatar: "" },
       ],
     },
@@ -63,6 +64,23 @@ function snap(date: string, i: number): Snapshot {
       { name: "Shell", color: "#89e051", share: 0.04 },
     ],
     urls: { "https://example.com": true, "https://example.com/grant": true, "https://example.com/prize": true },
+    focus: {
+      days: 90,
+      total: 1240,
+      repos: [
+        { fullName: "maraquinn/orbit", url: "", count: 620 },
+        { fullName: "maraquinn/lattice", url: "", count: 248 },
+        { fullName: "maraquinn/tracekit", url: "", count: 136 },
+        { fullName: "maraquinn/relay", url: "", count: 112 },
+        { fullName: "maraquinn/wasm-host", url: "", count: 64 },
+        { fullName: "maraquinn/notes", url: "", count: 60 },
+      ],
+    },
+    notable: [
+      { ref: "maraquinn/orbit#412", title: "Lock-free work stealing for the async scheduler", url: "https://example.com/pr/412", repo: "maraquinn/orbit", state: "MERGED", mergedAt: "2026-10-14T00:00:00Z", additions: 2184, deletions: 731, author: "maraquinn" },
+      { ref: "maraquinn/tracekit#3120", title: "Zero-cost span fields for no_std targets", url: "https://example.com/pr/3120", repo: "maraquinn/tracekit", state: "MERGED", mergedAt: "2026-08-02T00:00:00Z", additions: 642, deletions: 118, author: "maraquinn" },
+      { ref: "maraquinn/lattice#97", title: "Deterministic replay for distributed test runs", url: "https://example.com/pr/97", repo: "maraquinn/lattice", state: "MERGED", mergedAt: "2026-05-21T00:00:00Z", additions: 1530, deletions: 204, author: "maraquinn" },
+    ],
     calendar: {
       total: 2847,
       start: "2025-11-30",

@@ -2,7 +2,8 @@ import type { Achievement, ComponentKind, Config, HeaderMetricKey, MetricKey, Pr
 import { distinctContributors } from "../data/metrics";
 import { packageKey, type Snapshot } from "../data/snapshot";
 import { delta, deltaSum, type History, seriesSum } from "../history/history";
-import { formatCompact, formatDelta, formatNumber, hostOf, roundForAlt } from "./format";
+import { formatCompact, formatDelta, formatHours, formatMonth, formatNumber, hostOf, plain, roundForAlt } from "./format";
+import { newContributors } from "../data/maintenance";
 
 export { roundForAlt } from "./format";
 
@@ -56,6 +57,8 @@ export interface ProjectData {
   achievements: AchievementView[];
   live: boolean;
   host?: string;
+  network?: "mainnet" | "testnet";
+  team: { login: string; avatar: string }[];
   footer: string;
 }
 
@@ -175,7 +178,7 @@ function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapsh
     index,
     name,
     code: p.ref ?? `PRJ-${String(index + 1).padStart(2, "0")}`,
-    description: p.description ?? repo?.description ?? "",
+    description: plain(p.description ?? repo?.description ?? ""),
     evidence: p.evidence,
     stack: p.stack,
     metrics: metrics.map(({ histKeys: _h, ...m }) => m),
@@ -184,12 +187,15 @@ function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapsh
     achievements,
     live,
     ...(p.url ? { host: hostOf(p.url) } : {}),
+    ...(p.network ? { network: p.network } : {}),
+    team: p.team.map((l) => ({ login: snap.people?.[l.toLowerCase()]?.login ?? l, avatar: snap.people?.[l.toLowerCase()]?.avatar ?? "" })),
     footer: footerSources(hosts.length ? hosts : ["touchmark.yml"]),
   };
   const sources: Source[] = [
     ...(repo ? [{ label: "GitHub", url: repo.url }] : []),
     ...p.packages.map((x) => ({ label: x.registry === "crates" ? "crates.io" : "npm", url: x.registry === "crates" ? `https://crates.io/crates/${x.name}` : `https://www.npmjs.com/package/${x.name}` })),
     ...p.achievements.map((id) => cfg.achievements.find((a) => a.id === id)!).filter(Boolean).map((a) => ({ label: `Evidence: ${a.title}`, url: a.evidence })),
+    ...p.team.map((l) => ({ label: `@${l}`, url: `https://github.com/${l}` })),
   ];
   const altFacts = metrics.length ? metrics.map((m) => `${roundForAlt(m.raw)} ${m.label.toLowerCase().replace(" · 90d", " in 90 days").replace(" · 30d", " in 30 days")}`) : achievements.map((a) => a.title);
   return {
@@ -205,7 +211,9 @@ function buildProject(cfg: Config, p: ProjectConfig, index: number, snap: Snapsh
 
 export interface MaintainerData {
   metrics: MetricView[];
-  repos: { name: string; contributors: number }[];
+  repos: { name: string; contributors: number; mergeTime?: string }[];
+  /** People behind the headline: everyone with a commit in the maintained repositories. */
+  people: number;
   footer: string;
 }
 
@@ -225,6 +233,12 @@ export interface StackData {
   footer: string;
 }
 
+/** "owner/repo" shortened to "repo" when no other listed repository shares that name. */
+function shortName(full: string, all: string[]): string {
+  const short = full.split("/")[1] ?? full;
+  return all.filter((f) => f.split("/")[1]?.toLowerCase() === short.toLowerCase()).length > 1 ? full : short;
+}
+
 function maintainedRepos(cfg: Config, snap: Snapshot) {
   return cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
 }
@@ -235,6 +249,7 @@ export function historyExtras(cfg: Config, snap: Snapshot): Record<string, numbe
   return {
     "maint:contributors": distinctContributors(repos).length,
     "maint:third_party_prs": repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0),
+    ...(repos.some((r) => r.maintenance) ? { "maint:new_contributors": newContributors(repos.flatMap((r) => (r.maintenance ? [r.maintenance] : [])), new Date(snap.takenAt)) } : {}),
   };
 }
 
@@ -249,7 +264,18 @@ function buildMaintainer(cfg: Config, snap: Snapshot, hist: History): ComponentM
     view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "maint:third_party_prs", TREND_DAYS), TREND_DAYS)),
     view("Contributors", people, formatDelta(delta(hist, "maint:contributors", TREND_DAYS), TREND_DAYS)),
   ];
-  const data: MaintainerData = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).filter((r) => r.contributors > 0).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
+  const maint = repos.flatMap((r) => (r.maintenance ? [r.maintenance] : []));
+  // With onboarding data, the fourth cell says how many people made their first merged PR this year;
+  // the all-time contributor count stays in the headline.
+  if (maint.length) metrics[3] = view("Onboarded · 12 mo", newContributors(maint, new Date(snap.takenAt)), formatDelta(delta(hist, "maint:new_contributors", TREND_DAYS), TREND_DAYS));
+  const data: MaintainerData = {
+    metrics,
+    people,
+    repos: repos
+      .map((r) => ({ name: shortName(r.fullName, repos.map((x) => x.fullName)), contributors: r.contributors.length, ...(r.maintenance?.medianMergeHours != null ? { mergeTime: formatHours(r.maintenance.medianMergeHours) } : {}) }))
+      .sort((a, b) => b.contributors - a.contributors),
+    footer: footerSources(["api.github.com"]),
+  };
   return {
     key: "maintainer",
     kind: "maintainer",
@@ -363,6 +389,62 @@ function buildPortrait(cfg: Config, snap: Snapshot): ComponentModel | null {
   };
 }
 
+export interface FocusData {
+  days: number;
+  total: string;
+  repos: { name: string; share: number; label: string; count: number }[];
+  footer: string;
+}
+
+const FOCUS_ROWS = 5;
+
+function buildFocus(snap: Snapshot): ComponentModel | null {
+  const f = snap.focus;
+  if (!f || f.total === 0 || !f.repos.length) return null;
+  const top = f.repos.slice(0, FOCUS_ROWS);
+  const rest = f.repos.slice(FOCUS_ROWS).reduce((a, r) => a + r.count, 0);
+  const rows = top.map((r) => ({ name: r.fullName, count: r.count, share: r.count / f.total }));
+  if (rest > 0) rows.push({ name: `${f.repos.length - FOCUS_ROWS} other repositories`, count: rest, share: rest / f.total });
+  const label = (s: number) => (s >= 0.01 ? `${Math.round(s * 100)}%` : "<1%");
+  const login = snap.user.login;
+  const from = new Date(Date.parse(snap.takenAt) - f.days * 86_400_000).toISOString().slice(0, 10);
+  return {
+    key: "focus",
+    kind: "focus",
+    title: `Where the last ${f.days} days went`,
+    alt: `Public work in the last ${f.days} days: ${top.slice(0, 3).map((r) => `${r.fullName} ${Math.round((r.count / f.total) * 100)}%`).join(", ")}`,
+    link: `https://github.com/${login}`,
+    sources: [{ label: "Contribution activity", url: `https://github.com/${login}?tab=overview&from=${from}` }, { label: "Metric definitions", url: DOCS_METRICS }],
+    data: { days: f.days, total: formatNumber(f.total), repos: rows.map((r) => ({ ...r, label: label(r.share) })), footer: footerSources(["api.github.com"]) } satisfies FocusData,
+  };
+}
+
+export interface NotableData {
+  items: { repo: string; title: string; additions: string; deletions: string; status: string; merged: boolean }[];
+  footer: string;
+}
+
+function buildNotable(snap: Snapshot): ComponentModel | null {
+  const prs = snap.notable ?? [];
+  if (!prs.length) return null;
+  const items = prs.map((p) => ({
+    repo: p.repo,
+    title: plain(p.title),
+    additions: `+${formatNumber(p.additions)}`,
+    deletions: `−${formatNumber(p.deletions)}`,
+    merged: p.state === "MERGED",
+    status: p.state === "MERGED" && p.mergedAt ? `Merged ${formatMonth(p.mergedAt.slice(0, 7))}` : p.state === "OPEN" ? "Open" : "Closed",
+  }));
+  return {
+    key: "notable",
+    kind: "notable",
+    title: "Notable pull requests",
+    alt: `Notable pull requests: ${items.map((i) => `${i.title} (${i.repo})`).join("; ")}`,
+    sources: prs.map((p) => ({ label: `${p.repo}#${p.ref.split("#")[1]}`, url: p.url })),
+    data: { items, footer: footerSources(["api.github.com"]) } satisfies NotableData,
+  };
+}
+
 export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildResult {
   const warnings: string[] = [];
   const models: ComponentModel[] = [buildHeader(cfg, snap, hist)];
@@ -370,6 +452,6 @@ export function buildModels(cfg: Config, snap: Snapshot, hist: History): BuildRe
     const m = buildProject(cfg, p, i, snap, hist, warnings);
     if (m) models.push(m);
   });
-  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap), buildPortrait(cfg, snap)]) if (m) models.push(m);
+  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap), buildPortrait(cfg, snap), buildFocus(snap), buildNotable(snap)]) if (m) models.push(m);
   return { models, warnings };
 }

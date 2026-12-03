@@ -44192,9 +44192,11 @@ var ACCENTS = ["blue", "green", "amber", "violet", "rose", "lime"];
 var METRIC_KEYS = ["stars", "forks", "contributors", "merged_prs", "releases", "downloads", "downloads_recent"];
 var HEADER_METRIC_KEYS = ["contributors", "forks", "merged_prs", "downloads", "reviews"];
 var EVIDENCE = ["traction", "recognition", "product"];
+var NETWORKS = ["mainnet", "testnet"];
 var repoName = string2().regex(/^[\w.-]+\/[\w.-]+$/, "must look like owner/repo");
 var httpsUrl = string2().url().refine((u) => u.startsWith("https://"), "must be an https:// URL");
 var text = exports_coerce.string().min(1);
+var login = string2().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, "must be a GitHub login");
 var packageRef = object({ registry: _enum(["crates", "npm"]), name: text }).strict();
 var projectInput = object({
   id: string2().regex(/^[a-z0-9-]+$/, "use lowercase letters, digits and dashes").optional(),
@@ -44207,7 +44209,9 @@ var projectInput = object({
   metrics: array(_enum(METRIC_KEYS)).max(4, "at most 4 metrics").optional(),
   packages: array(packageRef).default([]),
   achievements: array(text).default([]),
-  stack: array(text).default([])
+  stack: array(text).default([]),
+  network: _enum(NETWORKS).optional(),
+  team: array(login).max(6, "at most 6 people").default([])
 }).strict().superRefine((p, ctx) => {
   if (!p.repo && !(p.name && p.url))
     ctx.addIssue({ code: "custom", message: "needs `repo`, or both `name` and `url`" });
@@ -44237,7 +44241,8 @@ var configSchema = object({
     columns: number2().int().min(24).max(96).default(56),
     header: boolean2().default(true)
   }).strict().optional(),
-  footprint: object({ limit: number2().int().min(1).max(12).default(6), pin: array(repoName).default([]) }).strict().default({ limit: 6, pin: [] }),
+  footprint: object({ limit: number2().int().min(1).max(12).default(6), pin: array(repoName).default([]), exclude: array(repoName).default([]) }).strict().default({ limit: 6, pin: [], exclude: [] }),
+  notable: array(string2().regex(/^[\w.-]+\/[\w.-]+#\d+$/, "use owner/repo#number")).max(6, "at most 6 pull requests").default([]),
   stack: object({ limit: number2().int().min(1).max(12).default(8), include: array(repoName).default([]), exclude: array(repoName).default([]) }).strict().default({ limit: 8, include: [], exclude: [] })
 }).strict();
 
@@ -44607,76 +44612,6 @@ async function refreshPortrait(o, previous, warnings) {
   }
 }
 
-// src/data/footprint.ts
-var QUERY = `query($q: String!, $after: String) {
-  search(type: ISSUE, query: $q, first: 100, after: $after) {
-    issueCount
-    pageInfo { hasNextPage endCursor }
-    nodes { ... on PullRequest { repository { nameWithOwner url stargazerCount owner { login avatarUrl } } } }
-  }
-}`;
-var SEARCH_CAP = 1000;
-var DAY = 86400000;
-var iso = (t) => new Date(t).toISOString().slice(0, 10);
-async function searchRange(gh, base, from, to, out) {
-  const q = `${base} created:${iso(from)}..${iso(to)}`;
-  let page = await gh.graphql(QUERY, { q, after: null });
-  if (page.search.issueCount > SEARCH_CAP && to - from >= DAY) {
-    const mid = from + Math.floor((to - from) / DAY / 2) * DAY;
-    await searchRange(gh, base, from, mid, out);
-    await searchRange(gh, base, mid + DAY, to, out);
-    return;
-  }
-  for (;; ) {
-    for (const n of page.search.nodes)
-      if (n.repository)
-        out.push(n.repository);
-    if (!page.search.pageInfo.hasNextPage)
-      break;
-    page = await gh.graphql(QUERY, { q, after: page.search.pageInfo.endCursor });
-  }
-}
-async function toDataUri(url, fetchImpl) {
-  try {
-    const res = await fetchImpl(`${url}${url.includes("?") ? "&" : "?"}s=80`, { signal: AbortSignal.timeout(1e4) });
-    if (!res.ok)
-      return "";
-    const type = res.headers.get("content-type")?.split(";")[0] ?? "image/png";
-    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
-  } catch {
-    return "";
-  }
-}
-async function fetchFootprint(gh, login, exclude, pin, limit, fetchImpl = fetch) {
-  const nodes = [];
-  await searchRange(gh, `is:pr is:merged author:${login} -user:${login}`, Date.parse(exclude.since), Date.parse(exclude.until), nodes);
-  const owners = new Set([login, ...exclude.owners].map((o) => o.toLowerCase()));
-  const repos = new Set(exclude.repos.map((r) => r.toLowerCase()));
-  const byRepo = new Map;
-  for (const node of nodes) {
-    const key = node.nameWithOwner.toLowerCase();
-    if (owners.has(node.owner.login.toLowerCase()) || repos.has(key))
-      continue;
-    const entry = byRepo.get(key) ?? { node, count: 0 };
-    entry.count++;
-    byRepo.set(key, entry);
-  }
-  const pinIndex = new Map(pin.map((p, i) => [p.toLowerCase(), i]));
-  const ranked = [...byRepo.entries()].sort(([ka, a], [kb, b]) => {
-    const pa = pinIndex.get(ka) ?? Infinity;
-    const pb = pinIndex.get(kb) ?? Infinity;
-    return pa !== pb ? pa - pb : b.node.stargazerCount - a.node.stargazerCount;
-  });
-  const top = await Promise.all(ranked.slice(0, limit).map(async ([, { node, count }]) => ({
-    fullName: node.nameWithOwner,
-    url: node.url,
-    stars: node.stargazerCount,
-    mergedPrs: count,
-    ownerAvatar: await toDataUri(node.owner.avatarUrl, fetchImpl)
-  })));
-  return { top, totalRepos: byRepo.size };
-}
-
 // src/data/metrics.ts
 var BOT_AUTHORS = ["app/dependabot", "app/renovate", "app/github-actions"];
 function isBot(login, type) {
@@ -44744,6 +44679,192 @@ async function fetchUser(gh, login, now = new Date) {
     reviewsLifetime: lifetime,
     reviewsLastYear: reviews.user.last?.totalPullRequestReviewContributions ?? 0
   };
+}
+
+// src/data/maintenance.ts
+var QUERY = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: MERGED, first: 100, after: $after, orderBy: { field: CREATED_AT, direction: ASC }) {
+      pageInfo { hasNextPage endCursor }
+      nodes { createdAt mergedAt author { login __typename } }
+    }
+  }
+}`;
+var MAX_PAGES = 30;
+var DAY = 86400000;
+async function fetchMaintenance(gh, fullName, login, now) {
+  const [owner, name] = fullName.split("/");
+  const self2 = login.toLowerCase();
+  const firstMerged = {};
+  const hours = [];
+  const since = now.getTime() - 90 * DAY;
+  let after = null;
+  let pages = 0;
+  let capped = false;
+  for (;; ) {
+    const page = await gh.graphql(QUERY, { owner, name, after });
+    for (const pr of page.repository.pullRequests.nodes) {
+      const a = pr.author;
+      if (!a || !pr.mergedAt || isBot(a.login, a.__typename) || a.login.toLowerCase() === self2)
+        continue;
+      const key = a.login.toLowerCase();
+      if (!firstMerged[key] || pr.mergedAt < firstMerged[key])
+        firstMerged[key] = pr.mergedAt;
+      const merged = Date.parse(pr.mergedAt);
+      if (merged >= since)
+        hours.push((merged - Date.parse(pr.createdAt)) / 3600000);
+    }
+    pages++;
+    const info = page.repository.pullRequests.pageInfo;
+    if (!info.hasNextPage)
+      break;
+    if (pages >= MAX_PAGES) {
+      capped = true;
+      break;
+    }
+    after = info.endCursor;
+  }
+  return { firstMerged, medianMergeHours: hours.length >= 3 ? median2(hours) : null, capped };
+}
+function median2(v) {
+  const s = [...v].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function newContributors(maint, now, days = 365) {
+  const first = new Map;
+  for (const m of maint)
+    for (const [k, d] of Object.entries(m.firstMerged))
+      if (!first.has(k) || d < first.get(k))
+        first.set(k, d);
+  const since = now.getTime() - days * DAY;
+  return [...first.values()].filter((d) => Date.parse(d) >= since).length;
+}
+
+// src/data/people.ts
+async function fetchPerson(login, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(`https://github.com/${encodeURIComponent(login)}.png?size=64`, { redirect: "follow", signal: AbortSignal.timeout(1e4) });
+    if (!res.ok)
+      return { login, avatar: "" };
+    const type = res.headers.get("content-type")?.split(";")[0] ?? "image/png";
+    return { login, avatar: `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}` };
+  } catch {
+    return { login, avatar: "" };
+  }
+}
+
+// src/data/focus.ts
+var KINDS = ["commitContributionsByRepository", "pullRequestContributionsByRepository", "pullRequestReviewContributionsByRepository", "issueContributionsByRepository"];
+async function fetchFocus(gh, login, now, days = 90) {
+  const from = new Date(now.getTime() - days * 86400000).toISOString();
+  const fields = KINDS.map((k) => `${k}(maxRepositories: 25) { repository { nameWithOwner url isPrivate } contributions { totalCount } }`).join(`
+`);
+  const data = await gh.graphql(`query($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { ${fields} } } }`, {
+    login,
+    from,
+    to: now.toISOString()
+  });
+  const byRepo = new Map;
+  for (const kind of KINDS)
+    for (const r of data.user.contributionsCollection[kind]) {
+      if (r.repository.isPrivate)
+        continue;
+      const key = r.repository.nameWithOwner.toLowerCase();
+      const entry = byRepo.get(key) ?? { fullName: r.repository.nameWithOwner, url: r.repository.url, count: 0 };
+      entry.count += r.contributions.totalCount;
+      byRepo.set(key, entry);
+    }
+  const repos = [...byRepo.values()].filter((r) => r.count > 0).sort((a, b) => b.count - a.count);
+  return { days, total: repos.reduce((a, r) => a + r.count, 0), repos };
+}
+
+// src/data/notable.ts
+async function fetchNotable(gh, ref) {
+  const m = ref.match(/^([\w.-]+)\/([\w.-]+)#(\d+)$/);
+  if (!m)
+    return null;
+  const [, owner, name, num] = m;
+  const data = await gh.graphqlPartial(`query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { title url state mergedAt additions deletions author { login } } } }`, { owner, name, number: Number(num) });
+  const pr = data?.repository?.pullRequest;
+  if (!pr)
+    return null;
+  return { ref, title: pr.title, url: pr.url, repo: `${owner}/${name}`, state: pr.state, mergedAt: pr.mergedAt, additions: pr.additions, deletions: pr.deletions, author: pr.author?.login ?? "" };
+}
+
+// src/data/footprint.ts
+var QUERY2 = `query($q: String!, $after: String) {
+  search(type: ISSUE, query: $q, first: 100, after: $after) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { repository { nameWithOwner url stargazerCount pushedAt isArchived owner { login avatarUrl } } } }
+  }
+}`;
+var SEARCH_CAP = 1000;
+var DAY2 = 86400000;
+var STALE_DAYS = 365;
+var iso = (t) => new Date(t).toISOString().slice(0, 10);
+async function searchRange(gh, base, from, to, out) {
+  const q = `${base} created:${iso(from)}..${iso(to)}`;
+  let page = await gh.graphql(QUERY2, { q, after: null });
+  if (page.search.issueCount > SEARCH_CAP && to - from >= DAY2) {
+    const mid = from + Math.floor((to - from) / DAY2 / 2) * DAY2;
+    await searchRange(gh, base, from, mid, out);
+    await searchRange(gh, base, mid + DAY2, to, out);
+    return;
+  }
+  for (;; ) {
+    for (const n of page.search.nodes)
+      if (n.repository)
+        out.push(n.repository);
+    if (!page.search.pageInfo.hasNextPage)
+      break;
+    page = await gh.graphql(QUERY2, { q, after: page.search.pageInfo.endCursor });
+  }
+}
+async function toDataUri(url, fetchImpl) {
+  try {
+    const res = await fetchImpl(`${url}${url.includes("?") ? "&" : "?"}s=80`, { signal: AbortSignal.timeout(1e4) });
+    if (!res.ok)
+      return "";
+    const type = res.headers.get("content-type")?.split(";")[0] ?? "image/png";
+    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+  } catch {
+    return "";
+  }
+}
+async function fetchFootprint(gh, login, exclude, pin, limit, fetchImpl = fetch) {
+  const nodes = [];
+  await searchRange(gh, `is:pr is:merged author:${login} -user:${login}`, Date.parse(exclude.since), Date.parse(exclude.until), nodes);
+  const owners = new Set([login, ...exclude.owners].map((o) => o.toLowerCase()));
+  const repos = new Set(exclude.repos.map((r) => r.toLowerCase()));
+  const byRepo = new Map;
+  for (const node of nodes) {
+    const key = node.nameWithOwner.toLowerCase();
+    if (owners.has(node.owner.login.toLowerCase()) || repos.has(key))
+      continue;
+    const entry = byRepo.get(key) ?? { node, count: 0 };
+    entry.count++;
+    byRepo.set(key, entry);
+  }
+  const pinIndex = new Map(pin.map((p, i) => [p.toLowerCase(), i]));
+  const hidden = new Set((exclude.hide ?? []).map((r) => r.toLowerCase()));
+  const stale = (exclude.now ?? Date.now()) - STALE_DAYS * DAY2;
+  const ranked = [...byRepo.entries()].filter(([k, { node }]) => !hidden.has(k) && (pinIndex.has(k) || !node.isArchived && (!node.pushedAt || Date.parse(node.pushedAt) >= stale))).sort(([ka, a], [kb, b]) => {
+    const pa = pinIndex.get(ka) ?? Infinity;
+    const pb = pinIndex.get(kb) ?? Infinity;
+    if (pa !== pb)
+      return pa - pb;
+    return b.count - a.count || b.node.stargazerCount - a.node.stargazerCount;
+  });
+  const top = await Promise.all(ranked.slice(0, limit).map(async ([, { node, count }]) => ({
+    fullName: node.nameWithOwner,
+    url: node.url,
+    stars: node.stargazerCount,
+    mergedPrs: count,
+    ownerAvatar: await toDataUri(node.owner.avatarUrl, fetchImpl)
+  })));
+  return { top, totalRepos: byRepo.size };
 }
 
 // src/data/registries.ts
@@ -44873,6 +44994,16 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
   for (const name of trackedRepos(cfg)) {
     try {
       const stats = await fetchRepo(gh, name, login);
+      if (cfg.maintained.some((m) => m.toLowerCase() === name.toLowerCase())) {
+        try {
+          stats.maintenance = await fetchMaintenance(gh, stats.fullName, login, now);
+        } catch (e) {
+          warnings.push(`Could not read merged pull requests for ${name} (${e.message}).`);
+          const old = prev.repos?.[name]?.maintenance;
+          if (old)
+            stats.maintenance = old;
+        }
+      }
       repos[name] = stats;
       if (stats.fullName.toLowerCase() !== name.toLowerCase())
         warnings.push(`Repository ${name} now lives at ${stats.fullName}; update touchmark.yml so links and history use the new name.`);
@@ -44901,7 +45032,7 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
   }
   let footprint = prev.footprint ?? { top: [], totalRepos: 0 };
   try {
-    footprint = await fetchFootprint(gh, login, { owners: cfg.exclude_owners, repos: [...trackedRepos(cfg), ...Object.values(repos).map((r) => r.fullName)], since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10) }, cfg.footprint.pin, cfg.footprint.limit, fetchImpl);
+    footprint = await fetchFootprint(gh, login, { owners: cfg.exclude_owners, repos: [...trackedRepos(cfg), ...Object.values(repos).map((r) => r.fullName)], since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10), hide: cfg.footprint.exclude, now: now.getTime() }, cfg.footprint.pin, cfg.footprint.limit, fetchImpl);
   } catch (e) {
     warnings.push(`Could not refresh the ecosystem footprint (${e.message}).`);
   }
@@ -44924,6 +45055,37 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
     warnings.push(`Could not refresh the contribution calendar (${e.message}).`);
   }
   const portrait = cfg.portrait ? await refreshPortrait({ ...cfg.portrait, login, cwd: o.cwd ?? process.cwd(), fetch: fetchImpl }, prev.portrait, warnings) : undefined;
+  const logins = [...new Map(cfg.projects.flatMap((p) => p.team).map((l) => [l.toLowerCase(), l])).values()];
+  const people = {};
+  for (const l of logins) {
+    const key = l.toLowerCase();
+    const p = await fetchPerson(l, fetchImpl);
+    people[key] = p.avatar || !prev.people?.[key] ? p : prev.people[key];
+  }
+  let focus = prev.focus;
+  try {
+    focus = await fetchFocus(gh, login, now);
+  } catch (e) {
+    warnings.push(`Could not refresh recent work by repository (${e.message}).`);
+  }
+  const notable = [];
+  for (const ref of cfg.notable) {
+    try {
+      const pr = await fetchNotable(gh, ref);
+      if (!pr)
+        warnings.push(`Pull request ${ref} was not found; it is left out of the notable card.`);
+      else {
+        if (pr.author.toLowerCase() !== login.toLowerCase())
+          warnings.push(`Pull request ${ref} was opened by ${pr.author || "a deleted account"}, not ${login}.`);
+        notable.push(pr);
+      }
+    } catch (e) {
+      const old = prev.notable?.find((p) => p.ref === ref);
+      warnings.push(`Could not refresh ${ref} (${e.message})${old ? "; using the last snapshot" : ""}.`);
+      if (old)
+        notable.push(old);
+    }
+  }
   const urls = {};
   const toCheck = [...cfg.projects.flatMap((p) => p.url ? [p.url] : []), ...cfg.achievements.map((a) => a.evidence)];
   await Promise.all([...new Set(toCheck)].map(async (u) => {
@@ -44931,13 +45093,13 @@ async function collectSnapshot(cfg, gh, login, o = {}) {
     if (!urls[u])
       warnings.push(`${u} did not respond with 2xx/3xx.`);
   }));
-  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...calendar ? { calendar } : {}, ...portrait ? { portrait } : {} }, warnings };
+  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...calendar ? { calendar } : {}, ...portrait ? { portrait } : {}, ...logins.length ? { people } : {}, ...focus ? { focus } : {}, ...notable.length ? { notable } : {} }, warnings };
 }
 
 // src/history/history.ts
 var KEEP_DAYS = 400;
 var MIN_POINTS = 7;
-var DAY2 = 86400000;
+var DAY3 = 86400000;
 function flatten(s) {
   const v = {
     "user:merged_prs": s.user.mergedPrs,
@@ -44969,7 +45131,7 @@ function appendSnapshot(h, s, extra = {}) {
   const date = s.takenAt.slice(0, 10);
   const next = h.filter((p) => p.date !== date).concat({ date, values: { ...flatten(s), ...extra } });
   next.sort((a, b) => a.date.localeCompare(b.date));
-  const cutoff = Date.parse(date) - (KEEP_DAYS - 1) * DAY2;
+  const cutoff = Date.parse(date) - (KEEP_DAYS - 1) * DAY3;
   return next.filter((p) => Date.parse(p.date) >= cutoff);
 }
 function delta(h, key, days) {
@@ -44979,7 +45141,7 @@ function delta(h, key, days) {
   const current = last.values[key];
   if (current === undefined)
     return null;
-  const limit = Date.parse(last.date) - days * DAY2;
+  const limit = Date.parse(last.date) - days * DAY3;
   const base = [...h].reverse().find((p) => Date.parse(p.date) <= limit && (key in p.values));
   return base ? current - base.values[key] : null;
 }
@@ -45041,6 +45203,17 @@ function formatCompact(v) {
   if (v < 1e5)
     return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}k`;
   return `${Math.round(v / 1000)}k`;
+}
+function plain(s) {
+  return s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍︎️⃣]/gu, "").replace(/\s{2,}/g, " ").trim();
+}
+function formatHours(h) {
+  if (h < 1)
+    return `${Math.max(1, Math.round(h * 60))}m`;
+  if (h < 48)
+    return `${Math.round(h)}h`;
+  const d = h / 24;
+  return `${d < 10 ? Math.round(d * 10) / 10 : Math.round(d)}d`;
 }
 
 // src/model/models.ts
@@ -45146,7 +45319,7 @@ function buildProject(cfg, p, index, snap, hist, warnings) {
     index,
     name,
     code: p.ref ?? `PRJ-${String(index + 1).padStart(2, "0")}`,
-    description: p.description ?? repo?.description ?? "",
+    description: plain(p.description ?? repo?.description ?? ""),
     evidence: p.evidence,
     stack: p.stack,
     metrics: metrics.map(({ histKeys: _h, ...m }) => m),
@@ -45155,12 +45328,15 @@ function buildProject(cfg, p, index, snap, hist, warnings) {
     achievements,
     live,
     ...p.url ? { host: hostOf(p.url) } : {},
+    ...p.network ? { network: p.network } : {},
+    team: p.team.map((l) => ({ login: snap.people?.[l.toLowerCase()]?.login ?? l, avatar: snap.people?.[l.toLowerCase()]?.avatar ?? "" })),
     footer: footerSources(hosts.length ? hosts : ["touchmark.yml"])
   };
   const sources = [
     ...repo ? [{ label: "GitHub", url: repo.url }] : [],
     ...p.packages.map((x) => ({ label: x.registry === "crates" ? "crates.io" : "npm", url: x.registry === "crates" ? `https://crates.io/crates/${x.name}` : `https://www.npmjs.com/package/${x.name}` })),
-    ...p.achievements.map((id) => cfg.achievements.find((a) => a.id === id)).filter(Boolean).map((a) => ({ label: `Evidence: ${a.title}`, url: a.evidence }))
+    ...p.achievements.map((id) => cfg.achievements.find((a) => a.id === id)).filter(Boolean).map((a) => ({ label: `Evidence: ${a.title}`, url: a.evidence })),
+    ...p.team.map((l) => ({ label: `@${l}`, url: `https://github.com/${l}` }))
   ];
   const altFacts = metrics.length ? metrics.map((m) => `${roundForAlt(m.raw)} ${m.label.toLowerCase().replace(" · 90d", " in 90 days").replace(" · 30d", " in 30 days")}`) : achievements.map((a) => a.title);
   return {
@@ -45173,6 +45349,10 @@ function buildProject(cfg, p, index, snap, hist, warnings) {
     data
   };
 }
+function shortName(full, all) {
+  const short = full.split("/")[1] ?? full;
+  return all.filter((f) => f.split("/")[1]?.toLowerCase() === short.toLowerCase()).length > 1 ? full : short;
+}
 function maintainedRepos(cfg, snap) {
   return cfg.maintained.map((name) => snap.repos[name] ?? Object.values(snap.repos).find((r) => r.fullName.toLowerCase() === name.toLowerCase())).filter((r) => r !== undefined);
 }
@@ -45180,7 +45360,8 @@ function historyExtras(cfg, snap) {
   const repos = maintainedRepos(cfg, snap);
   return {
     "maint:contributors": distinctContributors(repos).length,
-    "maint:third_party_prs": repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0)
+    "maint:third_party_prs": repos.reduce((a, r) => a + r.thirdPartyMergedPrs, 0),
+    ...repos.some((r) => r.maintenance) ? { "maint:new_contributors": newContributors(repos.flatMap((r) => r.maintenance ? [r.maintenance] : []), new Date(snap.takenAt)) } : {}
   };
 }
 function buildMaintainer(cfg, snap, hist) {
@@ -45195,7 +45376,15 @@ function buildMaintainer(cfg, snap, hist) {
     view("Third-party PRs merged", thirdParty, formatDelta(delta(hist, "maint:third_party_prs", TREND_DAYS), TREND_DAYS)),
     view("Contributors", people, formatDelta(delta(hist, "maint:contributors", TREND_DAYS), TREND_DAYS))
   ];
-  const data = { metrics, repos: repos.map((r) => ({ name: r.fullName, contributors: r.contributors.length })).filter((r) => r.contributors > 0).sort((a, b) => b.contributors - a.contributors), footer: footerSources(["api.github.com"]) };
+  const maint = repos.flatMap((r) => r.maintenance ? [r.maintenance] : []);
+  if (maint.length)
+    metrics[3] = view("Onboarded · 12 mo", newContributors(maint, new Date(snap.takenAt)), formatDelta(delta(hist, "maint:new_contributors", TREND_DAYS), TREND_DAYS));
+  const data = {
+    metrics,
+    people,
+    repos: repos.map((r) => ({ name: shortName(r.fullName, repos.map((x) => x.fullName)), contributors: r.contributors.length, ...r.maintenance?.medianMergeHours != null ? { mergeTime: formatHours(r.maintenance.medianMergeHours) } : {} })).sort((a, b) => b.contributors - a.contributors),
+    footer: footerSources(["api.github.com"])
+  };
   return {
     key: "maintainer",
     kind: "maintainer",
@@ -45297,6 +45486,50 @@ function buildPortrait(cfg, snap) {
     data: { rows: snap.portrait.rows, login, footer: `SRC ${avatar ? "GitHub avatar" : snap.portrait.source}` }
   };
 }
+var FOCUS_ROWS = 5;
+function buildFocus(snap) {
+  const f = snap.focus;
+  if (!f || f.total === 0 || !f.repos.length)
+    return null;
+  const top = f.repos.slice(0, FOCUS_ROWS);
+  const rest = f.repos.slice(FOCUS_ROWS).reduce((a, r) => a + r.count, 0);
+  const rows = top.map((r) => ({ name: r.fullName, count: r.count, share: r.count / f.total }));
+  if (rest > 0)
+    rows.push({ name: `${f.repos.length - FOCUS_ROWS} other repositories`, count: rest, share: rest / f.total });
+  const label = (s) => s >= 0.01 ? `${Math.round(s * 100)}%` : "<1%";
+  const login = snap.user.login;
+  const from = new Date(Date.parse(snap.takenAt) - f.days * 86400000).toISOString().slice(0, 10);
+  return {
+    key: "focus",
+    kind: "focus",
+    title: `Where the last ${f.days} days went`,
+    alt: `Public work in the last ${f.days} days: ${top.slice(0, 3).map((r) => `${r.fullName} ${Math.round(r.count / f.total * 100)}%`).join(", ")}`,
+    link: `https://github.com/${login}`,
+    sources: [{ label: "Contribution activity", url: `https://github.com/${login}?tab=overview&from=${from}` }, { label: "Metric definitions", url: DOCS_METRICS }],
+    data: { days: f.days, total: formatNumber(f.total), repos: rows.map((r) => ({ ...r, label: label(r.share) })), footer: footerSources(["api.github.com"]) }
+  };
+}
+function buildNotable(snap) {
+  const prs = snap.notable ?? [];
+  if (!prs.length)
+    return null;
+  const items = prs.map((p) => ({
+    repo: p.repo,
+    title: plain(p.title),
+    additions: `+${formatNumber(p.additions)}`,
+    deletions: `−${formatNumber(p.deletions)}`,
+    merged: p.state === "MERGED",
+    status: p.state === "MERGED" && p.mergedAt ? `Merged ${formatMonth(p.mergedAt.slice(0, 7))}` : p.state === "OPEN" ? "Open" : "Closed"
+  }));
+  return {
+    key: "notable",
+    kind: "notable",
+    title: "Notable pull requests",
+    alt: `Notable pull requests: ${items.map((i) => `${i.title} (${i.repo})`).join("; ")}`,
+    sources: prs.map((p) => ({ label: `${p.repo}#${p.ref.split("#")[1]}`, url: p.url })),
+    data: { items, footer: footerSources(["api.github.com"]) }
+  };
+}
 function buildModels(cfg, snap, hist) {
   const warnings = [];
   const models = [buildHeader(cfg, snap, hist)];
@@ -45305,7 +45538,7 @@ function buildModels(cfg, snap, hist) {
     if (m)
       models.push(m);
   });
-  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap), buildPortrait(cfg, snap)])
+  for (const m of [buildMaintainer(cfg, snap, hist), buildFootprint(snap, warnings), buildAchievements(cfg, snap, warnings), buildStack(snap), buildContributions(snap), buildPortrait(cfg, snap), buildFocus(snap), buildNotable(snap)])
     if (m)
       models.push(m);
   return { models, warnings };
@@ -45729,14 +45962,41 @@ function sparkline(o) {
 // src/render/components/project.ts
 var SPARK_W = 230;
 var SPARK_H = 56;
+function statusLabel(d) {
+  return `${d.network ? `LIVE ON ${d.network.toUpperCase()}` : "LIVE"} · ${(d.host ?? "").toUpperCase()}`;
+}
 function statusWidth(d, ctx) {
-  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, `LIVE · ${d.host.toUpperCase()}`, 1.1) + 20 : 0;
+  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, statusLabel(d), 1.1) + 20 : 0;
+}
+var AV = 11;
+function teamRow(d, ctx, x, y, w, id) {
+  const { t, book } = ctx;
+  if (!d.team.length)
+    return { svg: "", height: 0 };
+  let svg = text2(book, "mono-400", 10, x, y + 4, t.muted, "TEAM", { spacing: 1 });
+  const x0 = x + measureSpaced(book, "mono-400", 10, "TEAM", 1) + 22;
+  let cx = x0;
+  let cy = y;
+  d.team.forEach((p, i) => {
+    const label = `@${p.login}`;
+    const itemW = AV * 2 + 8 + book.measure("mono-400", 11, label) + 22;
+    if (cx + itemW > x + w && cx > x0) {
+      cx = x0;
+      cy += 30;
+    }
+    const ax = cx + AV;
+    svg += p.avatar ? `<clipPath id="${id}${i}"><circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}"/></clipPath><image href="${esc2(p.avatar)}" x="${n(ax - AV)}" y="${n(cy - AV)}" width="${AV * 2}" height="${AV * 2}" clip-path="url(#${id}${i})" preserveAspectRatio="xMidYMid slice"/>` : `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="${t.accentSoft}"/>`;
+    svg += `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="none" stroke="${t.border}"/>`;
+    svg += text2(book, "mono-400", 11, cx + AV * 2 + 8, cy + 4, t.text, label);
+    cx += itemW;
+  });
+  return { svg, height: cy - y + 30 };
 }
 function statusTag(d, ctx, x, y) {
   const { t, book } = ctx;
   if (!d.live || !d.host)
     return "";
-  const label = `LIVE · ${d.host.toUpperCase()}`;
+  const label = statusLabel(d);
   const w = measureSpaced(book, "mono-400", 10.5, label, 1.1);
   return `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.positive}" fill-opacity=".2" class="tm-pulse"/>` + `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.positive}"/>` + text2(book, "mono-400", 10.5, x, y, t.positive, label, { spacing: 1.1, anchor: "end" });
 }
@@ -45745,7 +46005,7 @@ function renderProject(m, ctx) {
   return isSheet(ctx) ? renderSheet(m, d, ctx) : renderInstrument(m, d, ctx);
 }
 function eyebrowText(d) {
-  return [d.code, ...d.stack].join(" · ");
+  return [d.code, ...d.stack, ...d.network && !d.live ? [d.network.toUpperCase()] : []].join(" · ");
 }
 function renderInstrument(m, d, ctx) {
   const { theme, t, book, animations } = ctx;
@@ -45789,6 +46049,12 @@ function renderInstrument(m, d, ctx) {
     body += rows.svg;
     y += rows.height - 4;
   }
+  if (d.team.length) {
+    body += theme.divider({ x1: P, x2: right, y, t });
+    const team = teamRow(d, ctx, P, y + 26, WIDTH - P * 2, "tm-tm");
+    body += team.svg;
+    y += team.height + 12;
+  }
   const height = Math.ceil(y + theme.footerHeight);
   return theme.frame({ width: WIDTH, height, t, body, title: m.title, desc: m.alt, footer: { left: d.footer, right: snapshotLabel(ctx) } });
 }
@@ -45806,7 +46072,7 @@ function renderSheet(m, d, ctx) {
   let left = "";
   let y = I + 30;
   const live = statusWidth(d, ctx);
-  left += theme.eyebrow({ x: px, y, t, text: d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...live ? { maxWidth: leftW - 36 - live - 24 } : {} });
+  left += theme.eyebrow({ x: px, y, t, text: d.network && !d.live ? `${d.code} · ${d.network.toUpperCase()}` : d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...live ? { maxWidth: leftW - 36 - live - 24 } : {} });
   if (d.live)
     left += statusTag(d, ctx, I + leftW - 16, y);
   y += 36;
@@ -45859,6 +46125,12 @@ function renderSheet(m, d, ctx) {
     body += theme.panel({ x: I, y: top, w: WIDTH - I * 2, h: rowsH, t });
     body += achievementRows(d.achievements, ctx, I + 20, top + 26, WIDTH - I * 2 - 40).svg;
     bottom = top + rowsH;
+  }
+  if (d.team.length) {
+    const top = bottom + G;
+    const team = teamRow(d, ctx, I + 20, top + 25, WIDTH - I * 2 - 40, "tm-tm");
+    body += theme.panel({ x: I, y: top, w: WIDTH - I * 2, h: team.height + 20, t }) + team.svg;
+    bottom = top + team.height + 20;
   }
   const height = Math.ceil(bottom + theme.footerHeight + 4);
   return theme.frame({ width: WIDTH, height, t, body, title: m.title, desc: m.alt, footer: { left: d.footer, right: snapshotLabel(ctx) } });
@@ -45939,8 +46211,7 @@ function renderMaintainer(m, ctx) {
   const d = m.data;
   const { theme, t, book } = ctx;
   const sheet = isSheet(ctx);
-  const people = d.metrics[3]?.value ?? "";
-  const head = intro(ctx, { eyebrow: "Maintainer · Technical leadership", headline: `Reviewing and merging work from ${people} contributors`, verified: true });
+  const head = intro(ctx, { eyebrow: "Maintainer · Technical leadership", headline: `Maintaining projects built by ${formatNumber(d.people)} contributors`, verified: true });
   let body = head.svg;
   let y = head.y + 8;
   if (sheet) {
@@ -45967,25 +46238,34 @@ function renderMaintainer(m, ctx) {
   body += text2(book, "mono-400", 10, px, y, t.muted, "CONTRIBUTORS BY REPOSITORY", { spacing: 1 });
   y += 12;
   let bx = px;
-  const segs = d.repos.map((r, i) => {
+  const shown = d.repos.slice(0, 6);
+  const ops = shown.map((_, i) => Math.max(0.28, 1 - i * 0.18));
+  shown.forEach((r, i) => {
+    if (!r.contributors)
+      return;
     const w = r.contributors / total * pw;
-    const op = Math.max(0.28, 1 - i * 0.28);
-    const s = `<rect x="${n(bx)}" y="${n(y)}" width="${n(Math.max(2, w - 2))}" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(op)}"/>`;
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(Math.max(2, w - 2))}" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(ops[i])}"/>`;
     bx += w;
-    return { s, op };
   });
-  body += segs.map((s) => s.s).join("");
   y += 30;
-  const colW = pw / Math.min(3, Math.max(1, d.repos.length));
-  d.repos.slice(0, 6).forEach((r, i) => {
-    const cx = px + i % 3 * colW;
-    const cy = y + Math.floor(i / 3) * 22;
-    body += `<rect x="${n(cx)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(segs[i].op)}"/>`;
-    const count = `${r.contributors}`;
-    body += text2(book, "mono-400", 11, cx + 16, cy, t.text, fitText(book, "mono-400", 11, r.name, colW - 70));
-    body += text2(book, "mono-400", 11, cx + colW - 20, cy, t.muted, count, { anchor: "end" });
+  const cols = Math.min(3, Math.max(1, shown.length));
+  const colW = pw / cols;
+  const withTime = shown.some((r) => r.mergeTime);
+  const rowH = withTime ? 38 : 22;
+  shown.forEach((r, i) => {
+    const cx = px + i % cols * colW;
+    const cy = y + Math.floor(i / cols) * rowH;
+    const solo = r.contributors === 0;
+    body += `<rect x="${n(cx)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${solo ? t.faint : t.accent}" fill-opacity="${n(solo ? 1 : ops[i])}"/>`;
+    const count = solo ? "solo" : formatNumber(r.contributors);
+    const countW = book.measure("mono-400", 11, count);
+    const right = cx + colW - (i % cols === cols - 1 ? 0 : 24);
+    body += text2(book, "mono-400", 11, cx + 16, cy, t.text, fitText(book, "mono-400", 11, r.name, right - cx - 16 - countW - 14));
+    body += text2(book, "mono-400", 11, right, cy, t.muted, count, { anchor: "end" });
+    if (r.mergeTime)
+      body += text2(book, "mono-400", 10, cx + 16, cy + 16, t.muted, `MEDIAN MERGE ${r.mergeTime.toUpperCase()} · 90D`, { spacing: 0.6 });
   });
-  y += Math.ceil(Math.min(6, d.repos.length) / 3) * 22 - 6;
+  y += Math.ceil(shown.length / cols) * rowH - 6;
   if (sheet) {
     body = theme.panel({ x: SHEET_INSET, y: blockTop + SHEET_GAP, w: WIDTH - SHEET_INSET * 2, h: y - blockTop + 8, t }).concat(body);
     y += 14;
@@ -46181,6 +46461,88 @@ function renderPortrait(m, ctx) {
   return p.style ? svg.replace("/*TM_FONTS*/", `/*TM_FONTS*/${p.style}`) : svg;
 }
 
+// src/render/components/focus.ts
+function renderFocus(m, ctx) {
+  const d = m.data;
+  const { theme, t, book } = ctx;
+  const sheet = isSheet(ctx);
+  const lead = d.repos[0];
+  const head = intro(ctx, {
+    eyebrow: `Focus · Last ${d.days} days`,
+    headline: lead ? `${d.total} contributions, ${lead.label} of them in ${lead.name.split("/")[1]}` : `${d.total} contributions`,
+    verified: true
+  });
+  let body = head.svg;
+  let y = head.y + (sheet ? SHEET_GAP : 10);
+  const x = sheet ? SHEET_INSET + 20 : head.x;
+  const w = WIDTH - x * 2;
+  const top = y;
+  if (sheet)
+    y += 22;
+  const op = (i) => Math.max(0.22, 1 - i * 0.17);
+  let bx = x;
+  body += `<clipPath id="tm-fbar"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="10" rx="5"/></clipPath><g clip-path="url(#tm-fbar)">`;
+  d.repos.forEach((r, i) => {
+    const lw = r.share * w;
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(Math.max(0, lw - 2))}" height="10" fill="${t.accent}" fill-opacity="${n(op(i))}"/>`;
+    bx += lw;
+  });
+  body += `</g>`;
+  y += 34;
+  const shareW = measureSpaced(book, "mono-400", 11, "100%", 0) + 6;
+  const countW = 90;
+  d.repos.forEach((r, i) => {
+    const cy = y + i * 26;
+    if (i > 0)
+      body += theme.divider({ x1: x, x2: x + w, y: cy - 17, t });
+    body += `<rect x="${n(x)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(op(i))}"/>`;
+    body += text2(book, "sans-500", 13, x + 18, cy, t.text, fitText(book, "sans-500", 13, r.name, w - 18 - countW - shareW - 20));
+    body += text2(book, "mono-400", 11, x + w - shareW - 14, cy, t.muted, `${r.count}`, { anchor: "end" });
+    body += text2(book, "mono-400", 11, x + w, cy, t.accent, r.label, { anchor: "end" });
+  });
+  y += (d.repos.length - 1) * 26 + 8;
+  if (sheet) {
+    body = theme.panel({ x: SHEET_INSET, y: top, w: WIDTH - SHEET_INSET * 2, h: y - top + 14, t }) + body;
+    y += 18;
+  }
+  return finish(m, ctx, body, y, d.footer);
+}
+function renderNotable(m, ctx) {
+  const d = m.data;
+  const { theme, t, book } = ctx;
+  const sheet = isSheet(ctx);
+  const head = intro(ctx, { eyebrow: "Notable pull requests", headline: "Pull requests worth reading", verified: true });
+  let body = head.svg;
+  let y = head.y + (sheet ? SHEET_GAP : 6);
+  const x = sheet ? SHEET_INSET + 20 : head.x;
+  const w = WIDTH - x * 2;
+  const rowH = 54;
+  const top = y;
+  if (!sheet)
+    body += theme.divider({ x1: x, x2: x + w, y, t });
+  d.items.forEach((it, i) => {
+    const ry = y + i * rowH;
+    if (i > 0)
+      body += theme.divider({ x1: x, x2: x + w, y: ry, t });
+    const status = it.status.toUpperCase();
+    const statusW = measureSpaced(book, "mono-400", 10, status, 0.8);
+    const sizeW = book.measure("mono-400", 11, `${it.additions} ${it.deletions}`) + 8;
+    const rightW = Math.max(statusW, sizeW);
+    body += text2(book, "mono-400", 10, x, ry + 20, t.muted, fitText(book, "mono-400", 10, it.repo.toUpperCase(), w - rightW - 30, 0.8), { spacing: 0.8 });
+    body += text2(book, "sans-500", 14, x, ry + 40, t.text, fitText(book, "sans-500", 14, it.title, w - rightW - 30));
+    body += text2(book, "mono-400", 10, x + w, ry + 20, it.merged ? t.positive : t.muted, status, { anchor: "end", spacing: 0.8 });
+    const delW = book.measure("mono-400", 11, it.deletions);
+    body += text2(book, "mono-400", 11, x + w, ry + 40, t.muted, it.deletions, { anchor: "end" });
+    body += text2(book, "mono-400", 11, x + w - delW - 8, ry + 40, t.positive, it.additions, { anchor: "end" });
+  });
+  y += d.items.length * rowH;
+  if (sheet) {
+    body = theme.panel({ x: SHEET_INSET, y: top, w: WIDTH - SHEET_INSET * 2, h: y - top + 10, t }) + body;
+    y += 14;
+  }
+  return finish(m, ctx, body, y, d.footer);
+}
+
 // src/render/palette.ts
 var BASES = {
   instrument: {
@@ -46308,7 +46670,9 @@ var RENDERERS = {
   achievements: renderAchievements,
   stack: renderStack,
   contributions: renderContributions,
-  portrait: renderPortrait
+  portrait: renderPortrait,
+  focus: renderFocus,
+  notable: renderNotable
 };
 var BASE_STYLE = ".tm-num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum'}";
 var MOTION = ".tm-pulse{transform-box:fill-box;transform-origin:center;animation:tm-pulse 1.8s ease-out 2}" + "@keyframes tm-pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}" + "@media (prefers-reduced-motion: reduce){.tm-pulse{animation:none}}";
