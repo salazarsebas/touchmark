@@ -12,6 +12,7 @@
     "preview": "bun scripts/preview.ts",
     "gallery": "bun scripts/gallery.ts",
     "social": "bun scripts/social.ts",
+    "logo": "bun scripts/logo.ts",
     "diagrams": "python3 docs/diagrams/source/build_all.py"
   },
   "dependencies": {

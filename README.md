@@ -1,6 +1,9 @@
 <div align="center">
 
-# Touchmark
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.svg">
+  <img alt="Touchmark" src="docs/brand/lockup-light.svg" width="300">
+</picture>
 
 **Verified impact cards for your GitHub profile.**
 
