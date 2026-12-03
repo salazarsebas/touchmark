@@ -1,5 +1,6 @@
 import type { Config } from "../config/schema";
 import { type Calendar, fetchCalendar } from "./calendar";
+import { type Portrait, refreshPortrait } from "./portrait";
 import { fetchFootprint, type Footprint } from "./footprint";
 import { type GitHub, NotFoundError } from "./github";
 import { fetchRepo, fetchUser } from "./metrics";
@@ -18,6 +19,8 @@ export interface Snapshot {
   urls: Record<string, boolean>;
   /** Contribution calendar for the last year; absent in snapshots taken before v1.1. */
   calendar?: Calendar;
+  /** ASCII portrait; present only when `portrait` is configured. */
+  portrait?: Portrait;
 }
 
 export const packageKey = (p: { registry: string; name: string }) => `${p.registry}:${p.name}`;
@@ -31,6 +34,8 @@ interface CollectOptions {
   previous?: Partial<Snapshot>;
   fetch?: typeof fetch;
   now?: Date;
+  /** Repository checkout, used to read a portrait image from a path. */
+  cwd?: string;
 }
 
 export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o: CollectOptions = {}): Promise<{ snapshot: Snapshot; warnings: string[] }> {
@@ -111,6 +116,8 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     warnings.push(`Could not refresh the contribution calendar (${(e as Error).message}).`);
   }
 
+  const portrait = cfg.portrait ? await refreshPortrait({ ...cfg.portrait, login, cwd: o.cwd ?? process.cwd(), fetch: fetchImpl }, prev.portrait, warnings) : undefined;
+
   const urls: Record<string, boolean> = {};
   const toCheck = [...cfg.projects.flatMap((p) => (p.url ? [p.url] : [])), ...cfg.achievements.map((a) => a.evidence)];
   await Promise.all(
@@ -120,5 +127,5 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     }),
   );
 
-  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...(calendar ? { calendar } : {}) }, warnings };
+  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...(calendar ? { calendar } : {}), ...(portrait ? { portrait } : {}) }, warnings };
 }

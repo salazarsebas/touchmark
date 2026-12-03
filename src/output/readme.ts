@@ -10,7 +10,7 @@ export function buildBlock(m: ComponentModel, base: string): string {
   const picture =
     `<picture>\n` +
     `  <source media="(prefers-color-scheme: dark)" srcset="${base}/${m.key}-dark.svg">\n` +
-    `  <img alt="${esc(m.alt)}" src="${base}/${m.key}-light.svg" width="830">\n` +
+    `  <img alt="${esc(m.alt)}" src="${base}/${m.key}-light.svg" width="${m.width ?? 830}">\n` +
     `</picture>`;
   const linked = m.link ? `<a href="${esc(m.link)}">${picture}</a>` : picture;
   const sources = m.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(" · ");
