@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "bun scripts/preview.ts",
     "gallery": "bun scripts/gallery.ts",
+    "social": "bun scripts/social.ts",
     "diagrams": "python3 docs/diagrams/source/build_all.py"
   },
   "dependencies": {
