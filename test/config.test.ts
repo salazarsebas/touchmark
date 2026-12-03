@@ -21,7 +21,8 @@ describe("config", () => {
     expect(c.accent).toBe("blue");
     expect(c.animations).toBe(true);
     expect(c.header.metrics).toEqual(["contributors", "forks", "merged_prs", "downloads"]);
-    expect(c.footprint).toEqual({ limit: 6, pin: [] });
+    expect(c.footprint).toEqual({ limit: 6, pin: [], exclude: [] });
+    expect(c.notable).toEqual([]);
     expect(c.stack.limit).toBe(8);
     expect(c.projects).toEqual([]);
     expect(c.achievements).toEqual([]);

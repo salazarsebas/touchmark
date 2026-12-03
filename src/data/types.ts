@@ -1,3 +1,5 @@
+import type { Maintenance } from "./maintenance";
+
 export interface RepoStats {
   fullName: string;
   url: string;
@@ -10,6 +12,8 @@ export interface RepoStats {
   mergedPrs: number;
   /** Merged PRs authored by someone other than the profile owner (bots excluded). */
   thirdPartyMergedPrs: number;
+  /** Onboarding and merge-time data; present for maintained repositories only. */
+  maintenance?: Maintenance;
 }
 
 export interface UserStats {

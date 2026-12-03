@@ -5,17 +5,20 @@ export const ACCENTS = ["blue", "green", "amber", "violet", "rose", "lime"] as c
 export const METRIC_KEYS = ["stars", "forks", "contributors", "merged_prs", "releases", "downloads", "downloads_recent"] as const;
 export const HEADER_METRIC_KEYS = ["contributors", "forks", "merged_prs", "downloads", "reviews"] as const;
 export const EVIDENCE = ["traction", "recognition", "product"] as const;
+export const NETWORKS = ["mainnet", "testnet"] as const;
 
 export type ThemeName = (typeof THEMES)[number];
 export type Accent = (typeof ACCENTS)[number];
 export type MetricKey = (typeof METRIC_KEYS)[number];
 export type HeaderMetricKey = (typeof HEADER_METRIC_KEYS)[number];
 export type Evidence = (typeof EVIDENCE)[number];
-export type ComponentKind = "header" | "project" | "maintainer" | "footprint" | "achievements" | "stack" | "contributions" | "portrait";
+export type Network = (typeof NETWORKS)[number];
+export type ComponentKind = "header" | "project" | "maintainer" | "footprint" | "achievements" | "stack" | "contributions" | "portrait" | "focus" | "notable";
 
 const repoName = z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must look like owner/repo");
 const httpsUrl = z.string().url().refine((u) => u.startsWith("https://"), "must be an https:// URL");
 const text = z.coerce.string().min(1);
+const login = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, "must be a GitHub login");
 
 const packageRef = z.object({ registry: z.enum(["crates", "npm"]), name: text }).strict();
 
@@ -32,6 +35,8 @@ const projectInput = z
     packages: z.array(packageRef).default([]),
     achievements: z.array(text).default([]),
     stack: z.array(text).default([]),
+    network: z.enum(NETWORKS).optional(),
+    team: z.array(login).max(6, "at most 6 people").default([]),
   })
   .strict()
   .superRefine((p, ctx) => {
@@ -72,7 +77,11 @@ export const configSchema = z
       })
       .strict()
       .optional(),
-    footprint: z.object({ limit: z.number().int().min(1).max(12).default(6), pin: z.array(repoName).default([]) }).strict().default({ limit: 6, pin: [] }),
+    footprint: z
+      .object({ limit: z.number().int().min(1).max(12).default(6), pin: z.array(repoName).default([]), exclude: z.array(repoName).default([]) })
+      .strict()
+      .default({ limit: 6, pin: [], exclude: [] }),
+    notable: z.array(z.string().regex(/^[\w.-]+\/[\w.-]+#\d+$/, "use owner/repo#number")).max(6, "at most 6 pull requests").default([]),
     stack: z
       .object({ limit: z.number().int().min(1).max(12).default(8), include: z.array(repoName).default([]), exclude: z.array(repoName).default([]) })
       .strict()

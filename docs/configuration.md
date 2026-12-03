@@ -18,6 +18,8 @@ Touchmark reads `touchmark.yml` from the root of your profile repository. Unknow
 | `portrait.header` | boolean | `true` | Draw the portrait inside the header card. |
 | `footprint.limit` | 1 to 12 | `6` | |
 | `footprint.pin` | `owner/repo[]` | `[]` | Shown first, in this order, if you have a merged PR there. |
+| `footprint.exclude` | `owner/repo[]` | `[]` | Never featured, for example projects that are no longer active. They still count toward the total. |
+| `notable` | `owner/repo#number[]`, up to 6 | `[]` | Pull requests for the notable card. |
 | `stack.limit` | 1 to 12 | `8` | |
 | `stack.include` / `stack.exclude` | `owner/repo[]` | `[]` | Adjust which repositories count toward languages. |
 
@@ -35,7 +37,12 @@ projects:
     achievements: [award-id]  # ids from the achievements list
     stack: [Rust, WASM]       # labels shown on the card
     ref: ABC-01               # optional code shown in the eyebrow
+    network: testnet          # optional: mainnet | testnet
+    team: [you, cofounder]    # optional, up to 6 GitHub logins
 ```
+
+**`network`** tells readers where the project runs. A live product shows **Live on testnet** or **Live on mainnet** instead of just **Live**; other cards show the network in their eyebrow.
+**`team`** adds a row with each person's avatar and @login.
 
 **`traction`** shows up to four metrics and a 90-day trend. Without `metrics`, Touchmark picks the strongest ones and skips anything under 10.
 **`recognition`** leads with achievements instead of numbers.
@@ -81,6 +88,8 @@ Place a pair of markers where each card should go. Touchmark replaces what is be
 <!-- touchmark:stack --><!-- /touchmark -->
 <!-- touchmark:contributions --><!-- /touchmark -->   contribution graph with the snake
 <!-- touchmark:portrait --><!-- /touchmark -->        ASCII portrait card, 400 px wide
+<!-- touchmark:focus --><!-- /touchmark -->           where the last 90 days of work went
+<!-- touchmark:notable --><!-- /touchmark -->         pull requests listed under `notable`
 ```
 
 The snake respects `animations: false` and `prefers-reduced-motion`; in both cases the graph is drawn without it.

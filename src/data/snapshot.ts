@@ -1,6 +1,10 @@
 import type { Config } from "../config/schema";
 import { type Calendar, fetchCalendar } from "./calendar";
 import { type Portrait, refreshPortrait } from "./portrait";
+import { fetchMaintenance } from "./maintenance";
+import { fetchPerson, type Person } from "./people";
+import { type Focus, fetchFocus } from "./focus";
+import { fetchNotable, type NotablePr } from "./notable";
 import { fetchFootprint, type Footprint } from "./footprint";
 import { type GitHub, NotFoundError } from "./github";
 import { fetchRepo, fetchUser } from "./metrics";
@@ -21,6 +25,12 @@ export interface Snapshot {
   calendar?: Calendar;
   /** ASCII portrait; present only when `portrait` is configured. */
   portrait?: Portrait;
+  /** Avatars for the people listed in project `team` fields. */
+  people?: Record<string, Person>;
+  /** Public work by repository over the last 90 days. */
+  focus?: Focus;
+  /** Pull requests listed under `notable`, in config order. */
+  notable?: NotablePr[];
 }
 
 export const packageKey = (p: { registry: string; name: string }) => `${p.registry}:${p.name}`;
@@ -57,6 +67,15 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
   for (const name of trackedRepos(cfg)) {
     try {
       const stats = await fetchRepo(gh, name, login);
+      if (cfg.maintained.some((m) => m.toLowerCase() === name.toLowerCase())) {
+        try {
+          stats.maintenance = await fetchMaintenance(gh, stats.fullName, login, now);
+        } catch (e) {
+          warnings.push(`Could not read merged pull requests for ${name} (${(e as Error).message}).`);
+          const old = prev.repos?.[name]?.maintenance;
+          if (old) stats.maintenance = old;
+        }
+      }
       repos[name] = stats;
       if (stats.fullName.toLowerCase() !== name.toLowerCase()) warnings.push(`Repository ${name} now lives at ${stats.fullName}; update touchmark.yml so links and history use the new name.`);
     } catch (e) {
@@ -87,7 +106,7 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     footprint = await fetchFootprint(
       gh,
       login,
-      { owners: cfg.exclude_owners, repos: [...trackedRepos(cfg), ...Object.values(repos).map((r) => r.fullName)], since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10) },
+      { owners: cfg.exclude_owners, repos: [...trackedRepos(cfg), ...Object.values(repos).map((r) => r.fullName)], since: user.createdAt.slice(0, 10), until: now.toISOString().slice(0, 10), hide: cfg.footprint.exclude, now: now.getTime() },
       cfg.footprint.pin,
       cfg.footprint.limit,
       fetchImpl,
@@ -118,6 +137,37 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
 
   const portrait = cfg.portrait ? await refreshPortrait({ ...cfg.portrait, login, cwd: o.cwd ?? process.cwd(), fetch: fetchImpl }, prev.portrait, warnings) : undefined;
 
+  const logins = [...new Map(cfg.projects.flatMap((p) => p.team).map((l) => [l.toLowerCase(), l])).values()];
+  const people: Record<string, Person> = {};
+  for (const l of logins) {
+    const key = l.toLowerCase();
+    const p = await fetchPerson(l, fetchImpl);
+    people[key] = p.avatar || !prev.people?.[key] ? p : prev.people[key]!;
+  }
+
+  let focus: Focus | undefined = prev.focus;
+  try {
+    focus = await fetchFocus(gh, login, now);
+  } catch (e) {
+    warnings.push(`Could not refresh recent work by repository (${(e as Error).message}).`);
+  }
+
+  const notable: NotablePr[] = [];
+  for (const ref of cfg.notable) {
+    try {
+      const pr = await fetchNotable(gh, ref);
+      if (!pr) warnings.push(`Pull request ${ref} was not found; it is left out of the notable card.`);
+      else {
+        if (pr.author.toLowerCase() !== login.toLowerCase()) warnings.push(`Pull request ${ref} was opened by ${pr.author || "a deleted account"}, not ${login}.`);
+        notable.push(pr);
+      }
+    } catch (e) {
+      const old = prev.notable?.find((p) => p.ref === ref);
+      warnings.push(`Could not refresh ${ref} (${(e as Error).message})${old ? "; using the last snapshot" : ""}.`);
+      if (old) notable.push(old);
+    }
+  }
+
   const urls: Record<string, boolean> = {};
   const toCheck = [...cfg.projects.flatMap((p) => (p.url ? [p.url] : [])), ...cfg.achievements.map((a) => a.evidence)];
   await Promise.all(
@@ -127,5 +177,5 @@ export async function collectSnapshot(cfg: Config, gh: GitHub, login: string, o:
     }),
   );
 
-  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...(calendar ? { calendar } : {}), ...(portrait ? { portrait } : {}) }, warnings };
+  return { snapshot: { takenAt: now.toISOString(), user, repos, packages, footprint, stack, urls, ...(calendar ? { calendar } : {}), ...(portrait ? { portrait } : {}), ...(logins.length ? { people } : {}), ...(focus ? { focus } : {}), ...(notable.length ? { notable } : {}) }, warnings };
 }

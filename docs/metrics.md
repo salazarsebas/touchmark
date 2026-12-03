@@ -14,6 +14,10 @@ Every number on a Touchmark card comes from a public API at the time of the snap
 
 **Third-party PRs merged.** Merged pull requests in your maintained repositories whose author is neither you nor a known bot (`dependabot`, `renovate`, `github-actions`), counted with GitHub search (`repo:X is:pr is:merged -author:you`).
 
+**Onboarded · 12 mo.** People whose first merged pull request in any of your maintained repositories landed in the last 12 months, read from each repository's merged pull requests (GraphQL `pullRequests(states: MERGED)`, oldest first). You and bots are excluded, and someone who contributes to two of your repositories counts once, by their earliest merge. Touchmark reads up to 3,000 merged pull requests per repository; past that, first dates are approximate.
+
+**Median merge · 90d.** For each maintained repository, the median time from opening to merging for outside pull requests merged in the last 90 days. It is shown only when there are at least three.
+
 **Package downloads.** All-time downloads reported by the registry. For crates.io this is `crate.downloads`; for npm it is the sum of the downloads API in 18-month ranges since January 2015.
 
 ## Project cards
@@ -30,7 +34,7 @@ History is keyed by the repository's current `owner/name`. After a rename or tra
 
 ## Ecosystem footprint
 
-Repositories where you have at least one merged pull request, found with `is:pr is:merged author:you -user:you`. Your own repositories, everything in `maintained` and organizations in `exclude_owners` are left out. Entries in `footprint.pin` come first, then the rest by stars. GitHub search returns at most 1,000 results per query, so Touchmark splits the date range until each part fits.
+Repositories where you have at least one merged pull request, found with `is:pr is:merged author:you -user:you`. Your own repositories, everything in `maintained` and organizations in `exclude_owners` are left out. Entries in `footprint.pin` come first, then the rest by how many of your pull requests were merged there, with stars as the tiebreak. Archived repositories, ones with no push in the last 365 days and entries in `footprint.exclude` are not featured, but still count toward the total. GitHub search returns at most 1,000 results per query, so Touchmark splits the date range until each part fits.
 
 ## Languages
 
@@ -39,6 +43,18 @@ For each repository you own (public, not a fork) plus the ones you maintain or c
 ## Contributions
 
 The contribution graph is GitHub's own contribution calendar for the last year (`contributionsCollection.contributionCalendar`), with the same five intensity levels GitHub uses on your profile. The total is `totalContributions` from the same calendar, so it matches what anyone sees on your profile page.
+
+## Focus
+
+Your public commits, pull requests, reviews and issues per repository over the last 90 days, from `contributionsCollection` (`commitContributionsByRepository` and its siblings). Private repositories are left out. The five busiest repositories are listed and the rest are grouped.
+
+## Notable pull requests
+
+Pull requests you list under `notable`, read from GitHub on every run: title, state, merge date, and lines added and removed. Touchmark warns if one of them was opened by someone else.
+
+## Teams
+
+Logins in a project's `team` are shown with their GitHub avatar and link to their profile in the card's sources. They are your claim, so check them with the people involved.
 
 ## Evidence
 
