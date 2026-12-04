@@ -45835,7 +45835,7 @@ function buildBlock(m, base) {
   const sources = m.sources.map((s) => `<a href="${esc2(s.url)}">${esc2(s.label)}</a>`).join(" · ");
   return `<div align="center">
 ${linked}
-${sources ? `<br><sub>Sources: ${sources}</sub>
+${sources ? `<p><sub>Sources: ${sources}</sub></p>
 ` : ""}</div>`;
 }
 function buildBlocks(models, base) {

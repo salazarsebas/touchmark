@@ -24,6 +24,11 @@ describe("buildBlock", () => {
     expect(b).toContain('<a href="https://crates.io/crates/x">crates.io</a>');
     expect(b).toContain('width="830"');
   });
+
+  test("puts sources in their own paragraph so the next card gets breathing room", () => {
+    expect(buildBlock(model("header"), base)).toMatch(/<\/picture><\/a>\n<p><sub>Sources: .*<\/sub><\/p>\n<\/div>$/);
+    expect(buildBlock(model("header", { sources: [] }), base)).not.toContain("<p>");
+  });
 });
 
 describe("applyBlocks", () => {
