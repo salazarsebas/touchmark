@@ -44187,8 +44187,8 @@ function date2(params) {
   return _coercedDate(ZodDate, params);
 }
 // src/config/schema.ts
-var THEMES = ["instrument", "specsheet"];
-var ACCENTS = ["blue", "green", "amber", "violet", "rose", "lime"];
+var THEMES = ["instrument", "specsheet", "folio"];
+var ACCENTS = ["blue", "green", "amber", "violet", "rose", "lime", "mono"];
 var METRIC_KEYS = ["stars", "forks", "contributors", "merged_prs", "releases", "downloads", "downloads_recent"];
 var HEADER_METRIC_KEYS = ["contributors", "forks", "merged_prs", "downloads", "reviews"];
 var EVIDENCE = ["traction", "recognition", "product"];
@@ -44238,7 +44238,8 @@ var configSchema = object({
   achievements: array(achievement).default([]),
   portrait: object({
     image: text.default("avatar"),
-    columns: number2().int().min(24).max(96).default(56),
+    style: _enum(["halftone", "ascii"]).default("halftone"),
+    columns: number2().int().min(24).max(96).optional(),
     header: boolean2().default(true)
   }).strict().optional(),
   footprint: object({ limit: number2().int().min(1).max(12).default(6), pin: array(repoName).default([]), exclude: array(repoName).default([]) }).strict().default({ limit: 6, pin: [], exclude: [] }),
@@ -44437,17 +44438,14 @@ function decodeImage(bytes) {
 }
 
 // src/data/portrait.ts
-var RAMP = " .:-=+*#%@";
+var RAMP = " .-:~=+*coad#8BW@";
+var COVERAGE = [0, 0.029, 0.036, 0.055, 0.075, 0.096, 0.101, 0.136, 0.144, 0.165, 0.184, 0.199, 0.206, 0.231, 0.242, 0.274, 0.28];
 var CELL_ASPECT = 0.5;
-function toAscii(img, o) {
-  const { width: W, height: H, data } = img;
-  const lum = new Float32Array(W * H);
-  for (let i = 0;i < W * H; i++) {
-    const a = data[i * 4 + 3] / 255;
-    const l = (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255;
-    lum[i] = l * a + (1 - a);
-  }
+var DEFAULT_COLUMNS = { halftone: 64, ascii: 56 };
+function toneGrid(img, o) {
+  const { width: W, height: H } = img;
   const fg = subjectMask(img);
+  const gray = decolorize(img, fg);
   const xs = [];
   const ys = [];
   for (let y = 0;y < H; y++)
@@ -44468,9 +44466,11 @@ function toAscii(img, o) {
   y1 = Math.min(H - 1, y1 + m);
   const cw = x1 - x0 + 1;
   const ch = y1 - y0 + 1;
+  const edge = sobel(gray, W, H);
   const cols = o.columns;
   const rows = Math.max(1, Math.round(cols * ch / cw * (o.cellAspect ?? CELL_ASPECT)));
   const cellL = new Float32Array(cols * rows);
+  const cellE = new Float32Array(cols * rows);
   const cellA = new Float32Array(cols * rows);
   for (let r = 0;r < rows; r++)
     for (let c = 0;c < cols; c++) {
@@ -44479,38 +44479,80 @@ function toAscii(img, o) {
       const sy0 = y0 + Math.floor(r * ch / rows);
       const sy1 = Math.max(sy0 + 1, y0 + Math.floor((r + 1) * ch / rows));
       let sumL = 0;
+      let sumE = 0;
       let sumA = 0;
       let count = 0;
       for (let y = sy0;y < sy1; y++)
         for (let x = sx0;x < sx1; x++) {
           const k = y * W + x;
-          sumL += lum[k] * fg[k];
+          sumL += gray[k] * fg[k];
+          sumE += edge[k] * fg[k];
           sumA += fg[k];
           count++;
         }
-      cellA[r * cols + c] = sumA / count;
-      cellL[r * cols + c] = sumA > 0 ? sumL / sumA : 1;
+      const i = r * cols + c;
+      cellA[i] = sumA / count;
+      cellL[i] = sumA > 0 ? sumL / sumA : 1;
+      cellE[i] = sumA > 0 ? sumE / sumA : 0;
     }
   const blurred = boxBlur(boxBlur(cellL, cols, rows), cols, rows);
   for (let i = 0;i < cellL.length; i++)
     if (cellA[i] > 0)
-      cellL[i] = cellL[i] + 0.9 * (cellL[i] - blurred[i]);
-  const tones = [...cellL.filter((_, i) => cellA[i] > 0.5)].sort((a, b) => a - b);
+      cellL[i] = cellL[i] + 0.75 * (cellL[i] - blurred[i]);
+  const inside = (i) => cellA[i] > 0.5;
+  const tones = [...cellL.filter((_, i) => inside(i))].sort((a, b) => a - b);
   const lo = tones.length ? tones[Math.floor(tones.length * 0.02)] : 0;
   const hi = tones.length ? tones[Math.floor(tones.length * 0.98)] : 1;
   const span = Math.max(0.08, hi - lo);
+  const edges = [...cellE.filter((_, i) => inside(i))].sort((a, b) => a - b);
+  const edgeHi = Math.max(0.000001, edges.length ? edges[Math.floor(edges.length * 0.95)] : 1);
+  const target = new Float32Array(cols * rows);
+  for (let i = 0;i < target.length; i++) {
+    const a = cellA[i];
+    if (a < 0.35)
+      continue;
+    const t = Math.min(1, Math.max(0, (cellL[i] - lo) / span));
+    const e = Math.min(1, cellE[i] / edgeHi);
+    const tone = o.ink === "light" ? t ** 0.9 : (1 - t) ** 0.95;
+    const dark = Math.min(1, tone * 0.82 + e * 0.38) * Math.min(1, a * 1.25);
+    target[i] = dark;
+  }
+  return { cols, rows, ink: target, inside: cellA.map((v) => v >= 0.35 ? 1 : 0) };
+}
+function toAscii(img, o) {
+  const { cols, rows, ink, inside } = toneGrid(img, o);
+  const cellA = inside;
+  const maxCov = COVERAGE[COVERAGE.length - 1];
+  const target = ink.map((v) => v * maxCov);
   const out = [];
   for (let r = 0;r < rows; r++) {
     let line = "";
     for (let c = 0;c < cols; c++) {
-      const a = cellA[r * cols + c];
-      if (a < 0.35) {
+      const i = r * cols + c;
+      if (cellA[i] < 0.35) {
         line += " ";
         continue;
       }
-      const t = Math.min(1, Math.max(0, (cellL[r * cols + c] - lo) / span)) ** 1.15;
-      const dark = (1 - t) * a;
-      line += dark < 0.05 ? " " : RAMP[Math.min(RAMP.length - 1, 1 + Math.floor(dark * (RAMP.length - 1)))];
+      const want = target[i];
+      let k = 0;
+      for (let j = 1;j < COVERAGE.length; j++)
+        if (Math.abs(COVERAGE[j] - want) < Math.abs(COVERAGE[k] - want))
+          k = j;
+      line += RAMP[k];
+      const err = want - COVERAGE[k];
+      const spread = (dc, dr, w) => {
+        const cc = c + dc;
+        const rr = r + dr;
+        if (cc < 0 || cc >= cols || rr >= rows)
+          return;
+        const j = rr * cols + cc;
+        if (cellA[j] >= 0.35)
+          target[j] = target[j] + err * w;
+      };
+      spread(1, 0, 7 / 16);
+      spread(-1, 1, 3 / 16);
+      spread(0, 1, 5 / 16);
+      spread(1, 1, 1 / 16);
     }
     out.push(line);
   }
@@ -44518,6 +44560,76 @@ function toAscii(img, o) {
     out.shift();
   while (out.length > 1 && !out[out.length - 1].trim())
     out.pop();
+  return out;
+}
+function decolorize(img, fg) {
+  const { width: W, height: H, data } = img;
+  const n = W * H;
+  const lum = new Float32Array(n);
+  let wsum = 0;
+  const mean = [0, 0, 0];
+  for (let i = 0;i < n; i++) {
+    const a = data[i * 4 + 3] / 255;
+    const rgb = [0, 1, 2].map((c) => data[i * 4 + c] / 255 * a + (1 - a));
+    lum[i] = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    const w = fg[i];
+    wsum += w;
+    for (let c = 0;c < 3; c++)
+      mean[c] += rgb[c] * w;
+  }
+  if (wsum < 1)
+    return lum;
+  for (let c = 0;c < 3; c++)
+    mean[c] /= wsum;
+  const cov = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const px = (i, c) => {
+    const a = data[i * 4 + 3] / 255;
+    return data[i * 4 + c] / 255 * a + (1 - a) - mean[c];
+  };
+  for (let i = 0;i < n; i++) {
+    const w = fg[i];
+    if (w <= 0)
+      continue;
+    const d = [px(i, 0), px(i, 1), px(i, 2)];
+    for (let a = 0;a < 3; a++)
+      for (let b = 0;b < 3; b++)
+        cov[a * 3 + b] += d[a] * d[b] * w;
+  }
+  let v = [0.577, 0.577, 0.577];
+  for (let it = 0;it < 24; it++) {
+    const nv = [0, 1, 2].map((a) => cov[a * 3] * v[0] + cov[a * 3 + 1] * v[1] + cov[a * 3 + 2] * v[2]);
+    const len = Math.hypot(nv[0], nv[1], nv[2]) || 1;
+    v = nv.map((x) => x / len);
+  }
+  if (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] < 0)
+    v = v.map((x) => -x);
+  const proj = new Float32Array(n);
+  let pmin = Infinity;
+  let pmax = -Infinity;
+  for (let i = 0;i < n; i++) {
+    proj[i] = px(i, 0) * v[0] + px(i, 1) * v[1] + px(i, 2) * v[2];
+    if (fg[i] > 0.5) {
+      if (proj[i] < pmin)
+        pmin = proj[i];
+      if (proj[i] > pmax)
+        pmax = proj[i];
+    }
+  }
+  const pspan = pmax - pmin || 1;
+  const outGray = new Float32Array(n);
+  for (let i = 0;i < n; i++)
+    outGray[i] = 0.55 * lum[i] + 0.45 * Math.min(1, Math.max(0, (proj[i] - pmin) / pspan));
+  return outGray;
+}
+function sobel(g, W, H) {
+  const out = new Float32Array(W * H);
+  const at = (x, y) => g[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  for (let y = 0;y < H; y++)
+    for (let x = 0;x < W; x++) {
+      const gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+      const gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+      out[y * W + x] = Math.hypot(gx, gy);
+    }
   return out;
 }
 function subjectMask(img) {
@@ -44600,16 +44712,59 @@ async function loadPortrait(o) {
       throw new Error(`portrait image must be a path inside the repository, got ${o.image}`);
     bytes = new Uint8Array(await readFile(join(root, rel)));
   }
-  return { rows: toAscii(decodeImage(bytes), { columns: o.columns }), source: o.image };
+  const img = decodeImage(bytes);
+  const style = o.style ?? "halftone";
+  const columns = o.columns ?? DEFAULT_COLUMNS[style];
+  const draw = style === "halftone" ? toHalftone : toAscii;
+  return { style, rows: draw(img, { columns }), rowsLight: draw(img, { columns, ink: "light" }), source: o.image };
 }
 async function refreshPortrait(o, previous, warnings) {
-  const reusable = previous?.source === o.image && previous.rows.length > 0 ? previous : undefined;
+  const reusable = previous?.source === o.image && (previous.style ?? "ascii") === (o.style ?? "halftone") && previous.rows.length > 0 ? previous : undefined;
   try {
     return await loadPortrait(o);
   } catch (e) {
     warnings.push(`Could not build the portrait from ${o.image} (${e.message})${reusable ? "; using the last one" : ""}.`);
     return reusable;
   }
+}
+var HALFTONE_LEVELS = 8;
+function toHalftone(img, o) {
+  const { cols, rows, ink, inside } = toneGrid(img, { ...o, cellAspect: 1 });
+  const target = Float32Array.from(ink);
+  const out = [];
+  for (let r = 0;r < rows; r++) {
+    let line = "";
+    for (let c = 0;c < cols; c++) {
+      const i = r * cols + c;
+      if (!inside[i]) {
+        line += "0";
+        continue;
+      }
+      const want = Math.min(1, Math.max(0, target[i]));
+      const k = Math.round(want * HALFTONE_LEVELS);
+      line += String(k);
+      const err = want - k / HALFTONE_LEVELS;
+      const spread = (dc, dr, w) => {
+        const cc = c + dc;
+        const rr = r + dr;
+        if (cc < 0 || cc >= cols || rr >= rows)
+          return;
+        const j = rr * cols + cc;
+        if (inside[j])
+          target[j] = target[j] + err * w;
+      };
+      spread(1, 0, 7 / 16);
+      spread(-1, 1, 3 / 16);
+      spread(0, 1, 5 / 16);
+      spread(1, 1, 1 / 16);
+    }
+    out.push(line);
+  }
+  while (out.length > 1 && /^0*$/.test(out[0]))
+    out.shift();
+  while (out.length > 1 && /^0*$/.test(out[out.length - 1]))
+    out.pop();
+  return out;
 }
 
 // src/data/metrics.ts
@@ -45187,7 +45342,7 @@ function formatMonth(date) {
   const [y, m] = date.split("-");
   if (!m)
     return y ?? date;
-  const names = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${names[Number(m) - 1] ?? ""} ${y}`;
 }
 function hostOf(url) {
@@ -45241,7 +45396,7 @@ function buildHeader(cfg, snap, hist) {
   const chosen = cfg.header.metrics.filter((k) => !(k === "downloads" && Object.keys(snap.packages).length === 0)).map((k) => values[k]);
   const metrics = chosen.map((v) => view(v.label, v.raw, formatDelta(delta(hist, v.key, TREND_DAYS), TREND_DAYS)));
   const hosts = ["api.github.com", ...Object.keys(snap.packages).length ? [...new Set(Object.values(snap.packages).map((p) => hostOf(p.url)))] : []];
-  const data = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts), ...cfg.portrait?.header && snap.portrait ? { portrait: snap.portrait.rows } : {} };
+  const data = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts), ...cfg.portrait?.header && snap.portrait ? { portrait: snap.portrait.rows, portraitStyle: snap.portrait.style ?? "ascii", ...snap.portrait.rowsLight ? { portraitLight: snap.portrait.rowsLight } : {} } : {} };
   const search = (q) => `https://github.com/search?q=${encodeURIComponent(q)}&type=pullrequests`;
   const perMetric = {
     contributors: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} contributors`, url: `${r.url}/graphs/contributors` })),
@@ -45433,7 +45588,7 @@ function buildAchievements(cfg, snap, warnings) {
 function buildStack(snap) {
   if (!snap.stack.length)
     return null;
-  const data = { langs: snap.stack.map((l) => ({ ...l, label: `${(l.share * 100).toFixed(1)}%` })), footer: footerSources(["api.github.com"]) };
+  const data = { langs: snap.stack.map((l) => ({ ...l, label: l.share >= 0.01 ? `${Math.round(l.share * 100)}%` : "<1%" })), footer: footerSources(["api.github.com"]) };
   return {
     key: "stack",
     kind: "stack",
@@ -45479,11 +45634,11 @@ function buildPortrait(cfg, snap) {
     key: "portrait",
     kind: "portrait",
     title: `${cfg.profile.name}, portrait`,
-    alt: `ASCII portrait of ${cfg.profile.name}`,
+    alt: `${snap.portrait.style === "halftone" ? "Halftone" : "ASCII"} portrait of ${cfg.profile.name}`,
     link: `https://github.com/${login}`,
     sources: [{ label: avatar ? "GitHub avatar" : "Portrait image", url: avatar ? `https://github.com/${login}` : `https://github.com/${login}/${login}/blob/HEAD/${snap.portrait.source.replace(/^\.\//, "")}` }],
     width: 400,
-    data: { rows: snap.portrait.rows, login, footer: `SRC ${avatar ? "GitHub avatar" : snap.portrait.source}` }
+    data: { rows: snap.portrait.rows, style: snap.portrait.style ?? "ascii", ...snap.portrait.rowsLight ? { rowsLight: snap.portrait.rowsLight } : {}, login, footer: `SRC ${avatar ? "GitHub avatar" : snap.portrait.source}` }
   };
 }
 var FOCUS_ROWS = 5;
@@ -45722,8 +45877,6 @@ await init_fonts();
 // src/render/portrait.ts
 await init_fonts();
 var ADVANCE = 0.6;
-var DENSE = new Set(["#", "%", "@"]);
-var LIGHT = new Set([".", ":", "-"]);
 var ROW_DELAY = 0.045;
 function portraitSize(rows, width) {
   const cols = Math.max(1, ...rows.map((r) => r.length));
@@ -45735,16 +45888,14 @@ function drawPortrait(book, t, rows, x, y, width, animations) {
   const { size, lineHeight, height } = portraitSize(rows, width);
   const charW = size * ADVANCE;
   book.record("mono-400", rows.join(""));
-  let svg = `<g font-family="${faceFamily("mono-400")},'JetBrains Mono',Menlo,Consolas,monospace" font-size="${n(r2(size))}" font-weight="400" style="font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0">`;
+  let svg = `<g font-family="${faceFamily("mono-400")},'JetBrains Mono',Menlo,Consolas,monospace" font-size="${n(r2(size))}" font-weight="400" fill="${t.text}" style="font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0">`;
   rows.forEach((row, i) => {
-    const runs = row.match(/ +|[.:\-]+|[=+*]+|[#%@]+/g) ?? [];
+    const runs = row.match(/ +|[^ ]+/g) ?? [];
     let col = 0;
     let line = "";
     for (const run of runs) {
-      if (run[0] !== " ") {
-        const fill = DENSE.has(run[0]) ? t.accent : LIGHT.has(run[0]) ? t.muted : t.text;
-        line += `<tspan x="${n(r2(x + col * charW))}" fill="${fill}">${esc2(run)}</tspan>`;
-      }
+      if (run[0] !== " ")
+        line += `<tspan x="${n(r2(x + col * charW))}">${esc2(run)}</tspan>`;
       col += run.length;
     }
     if (!line)
@@ -45756,12 +45907,47 @@ function drawPortrait(book, t, rows, x, y, width, animations) {
   let style = "";
   if (animations) {
     const total = rows.length * ROW_DELAY;
-    svg += `<rect class="tm-scan" x="${n(r2(x - 4))}" y="${n(r2(y))}" width="${n(r2(width + 8))}" height="1.5" fill="${t.accent}" opacity="0"/>`;
+    svg += `<rect class="tm-scan" x="${n(r2(x - 4))}" y="${n(r2(y))}" width="${n(r2(width + 8))}" height="1.5" fill="${t.text}" opacity="0"/>`;
     style = `@keyframes tm-pr{from{opacity:0}to{opacity:1}}` + `@keyframes tm-scan{0%{opacity:.9;transform:translateY(0)}92%{opacity:.9}100%{opacity:0;transform:translateY(${n(r2(height))}px)}}` + `.tm-pr{animation:tm-pr .35s ease-out backwards}` + `.tm-scan{animation:tm-scan ${n(r2(total + 0.3))}s linear 1}` + `@media (prefers-reduced-motion: reduce){.tm-pr,.tm-scan{animation:none}}`;
   }
   return { svg, width, height, style };
 }
 var r2 = (v) => Math.round(v * 100) / 100;
+function drawHalftone(t, rows, x, y, width, levels, animations) {
+  const cols = Math.max(1, ...rows.map((r) => r.length));
+  const pitch = width / (cols + 0.5);
+  const rowPitch = pitch * 0.9;
+  const height = rows.length * rowPitch;
+  const paths = Array.from({ length: levels + 1 }, () => []);
+  const last = Array.from({ length: levels + 1 }, () => null);
+  rows.forEach((row, r) => {
+    const off = r % 2 ? pitch / 2 : 0;
+    for (let c = 0;c < row.length; c++) {
+      const k = Number(row[c]);
+      if (!k)
+        continue;
+      const px = r2(x + off + (c + 0.5) * pitch);
+      const py = r2(y + (r + 0.5) * rowPitch);
+      const prev = last[k];
+      paths[k].push(prev ? `m${n(r2(px - prev.x))} ${n(r2(py - prev.y))}h0` : `M${n(px)} ${n(py)}h0`);
+      last[k] = { x: px, y: py };
+    }
+  });
+  let svg = `<g fill="none" stroke="${t.text}" stroke-linecap="round"${animations ? ` class="tm-ht"` : ""}>`;
+  for (let k = 1;k <= levels; k++) {
+    if (!paths[k].length)
+      continue;
+    const d = r2(pitch * 1.08 * Math.sqrt(k / levels));
+    svg += `<path stroke-width="${n(d)}" d="${paths[k].join("")}"/>`;
+  }
+  svg += `</g>`;
+  let style = "";
+  if (animations) {
+    svg += `<rect class="tm-scan" x="${n(r2(x - 4))}" y="${n(r2(y))}" width="${n(r2(width + 8))}" height="1.5" fill="${t.text}" opacity="0"/>`;
+    style = `@keyframes tm-ht{from{opacity:0}to{opacity:1}}` + `@keyframes tm-scan{0%{opacity:.9;transform:translateY(0)}92%{opacity:.9}100%{opacity:0;transform:translateY(${n(r2(height))}px)}}` + `.tm-ht{animation:tm-ht 1.4s ease-out backwards}.tm-scan{animation:tm-scan 1.4s ease-in-out 1}` + `@media (prefers-reduced-motion: reduce){.tm-ht,.tm-scan{animation:none}}`;
+  }
+  return { svg, width, height, style };
+}
 
 // src/render/text.ts
 var ELLIPSIS = "…";
@@ -45815,6 +46001,22 @@ function wrapText(book, face, size, text, maxWidth, maxLines) {
   }
   return lines;
 }
+function balanceText(book, face, size, text, width, maxLines) {
+  const lines = wrapText(book, face, size, text, width, maxLines);
+  if (lines.length < 2 || lines.at(-1).endsWith("…"))
+    return lines;
+  let lo = width * 0.5;
+  let hi = width;
+  for (let i = 0;i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    const trial = wrapText(book, face, size, text, mid, maxLines);
+    if (trial.length === lines.length && !trial.at(-1).endsWith("…"))
+      hi = mid;
+    else
+      lo = mid;
+  }
+  return wrapText(book, face, size, text, hi, maxLines);
+}
 
 // src/render/components/context.ts
 var WIDTH = 830;
@@ -45822,12 +46024,24 @@ var SHEET_INSET = 8;
 var SHEET_GAP = 6;
 var isSheet = (ctx) => ctx.theme.name === "specsheet";
 var snapshotLabel = (ctx) => `SNAPSHOT ${ctx.snapshotDate} UTC`;
+var cased = (style, s) => style.caps ? s.toUpperCase() : s;
+function styled(ctx, style, x, y, fill, s, o = {}) {
+  const { max, ...rest } = o;
+  const content = cased(style, s);
+  const fitted = max !== undefined ? fitText(ctx.book, style.face, style.size, content, max, style.spacing) : content;
+  return text2(ctx.book, style.face, style.size, x, y, fill, fitted, { ...style.spacing ? { spacing: style.spacing } : {}, ...rest });
+}
+function styledWidth(ctx, style, s) {
+  return measureSpaced(ctx.book, style.face, style.size, cased(style, s), style.spacing);
+}
+var label = (ctx, x, y, fill, s, o = {}) => styled(ctx, ctx.theme.label, x, y, fill, s, o);
+var meta2 = (ctx, x, y, fill, s, o = {}) => styled(ctx, ctx.theme.meta, x, y, fill, s, o);
 
 // src/render/components/header.ts
 function renderHeader(m, ctx) {
   const d = m.data;
   if (d.portrait?.length)
-    return renderPortraitHeader(m, ctx, d.portrait);
+    return renderPortraitHeader(m, ctx, ctx.mode === "dark" && d.portraitLight?.length ? d.portraitLight : d.portrait, d.portraitStyle ?? "ascii");
   const { theme, t, book } = ctx;
   const sheet = isSheet(ctx);
   const P = theme.padding;
@@ -45838,9 +46052,9 @@ function renderHeader(m, ctx) {
   y += 44;
   body += text2(book, "sans-600", 30, inner, y, t.text, fitText(book, "sans-600", 30, d.name, textWidth, -0.6), { spacing: -0.6 });
   y += 24;
-  body += text2(book, "mono-400", 11, inner, y, t.accent, fitText(book, "mono-400", 11, d.role.toUpperCase(), textWidth, 1.2), { spacing: 1.2 });
+  body += styled(ctx, theme.role, inner, y, theme.role.accent ? t.accent : t.muted, d.role, { max: textWidth });
   y += 26;
-  const thesis = wrapText(book, "sans-400", 14.5, d.thesis, textWidth, 2);
+  const thesis = balanceText(book, "sans-400", 14.5, d.thesis, textWidth, 2);
   thesis.forEach((line, i) => {
     body += text2(book, "sans-400", 14.5, inner, y + i * 21, t.muted, line, { cls: "tm-desc" });
   });
@@ -45869,7 +46083,7 @@ function renderHeader(m, ctx) {
 }
 var PORTRAIT_W = 250;
 var GUTTER = 36;
-function renderPortraitHeader(m, ctx, rows) {
+function renderPortraitHeader(m, ctx, rows, style) {
   const d = m.data;
   const { theme, t, book, animations } = ctx;
   const sheet = isSheet(ctx);
@@ -45878,15 +46092,15 @@ function renderPortraitHeader(m, ctx, rows) {
   let body = theme.eyebrow({ x: inner, y, t, text: sheet ? "Profile" : "Profile · Verified impact", verified: true, right: WIDTH - inner });
   y += 22;
   const top = y;
-  const portrait = drawPortrait(book, t, rows, inner, top, PORTRAIT_W, animations);
+  const portrait = style === "halftone" ? drawHalftone(t, rows, inner, top, PORTRAIT_W, HALFTONE_LEVELS, animations) : drawPortrait(book, t, rows, inner, top, PORTRAIT_W, animations);
   const tx = inner + PORTRAIT_W + GUTTER;
   const tw = WIDTH - inner - tx;
   let ty = 30;
   let col = text2(book, "sans-600", 28, tx, ty, t.text, fitText(book, "sans-600", 28, d.name, tw, -0.6), { spacing: -0.6 });
   ty += 22;
-  col += text2(book, "mono-400", 11, tx, ty, t.accent, fitText(book, "mono-400", 11, d.role.toUpperCase(), tw, 1.2), { spacing: 1.2 });
+  col += styled(ctx, theme.role, tx, ty, theme.role.accent ? t.accent : t.muted, d.role, { max: tw });
   ty += 26;
-  const thesis = wrapText(book, "sans-400", 14, d.thesis, tw, 4);
+  const thesis = balanceText(book, "sans-400", 14, d.thesis, tw, 4);
   thesis.forEach((line, i) => {
     col += text2(book, "sans-400", 14, tx, ty + i * 20.5, t.muted, line, { cls: "tm-desc" });
   });
@@ -45927,7 +46141,7 @@ function achievementRows(list, ctx, x, y, w) {
     const ry = y + i * row;
     if (i > 0)
       svg += theme.divider({ x1: x, x2: x + w, y: ry - 14, t });
-    svg += text2(book, "mono-400", 10, x, ry + 8, t.muted, formatMonth(a.date), { spacing: 1 });
+    svg += label(ctx, x, ry + 8, t.muted, formatMonth(a.date));
     const issuer = fitText(book, "sans-400", 12.5, a.issuer, w * 0.4);
     const issuerW = book.measure("sans-400", 12.5, issuer);
     svg += text2(book, "sans-500", 14, x + 86, ry + 9, t.text, fitText(book, "sans-500", 14, a.title, w - 86 - issuerW - 40));
@@ -45963,23 +46177,23 @@ function sparkline(o) {
 var SPARK_W = 230;
 var SPARK_H = 56;
 function statusLabel(d) {
-  return `${d.network ? `LIVE ON ${d.network.toUpperCase()}` : "LIVE"} · ${(d.host ?? "").toUpperCase()}`;
+  return `${d.network ? `Live on ${d.network}` : "Live"} · ${d.host ?? ""}`;
 }
 function statusWidth(d, ctx) {
-  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, statusLabel(d), 1.1) + 20 : 0;
+  return d.live && d.host ? styledWidth(ctx, ctx.theme.label, statusLabel(d)) + 20 : 0;
 }
 var AV = 11;
 function teamRow(d, ctx, x, y, w, id) {
-  const { t, book } = ctx;
+  const { t } = ctx;
   if (!d.team.length)
     return { svg: "", height: 0 };
-  let svg = text2(book, "mono-400", 10, x, y + 4, t.muted, "TEAM", { spacing: 1 });
-  const x0 = x + measureSpaced(book, "mono-400", 10, "TEAM", 1) + 22;
+  let svg = label(ctx, x, y + 4, t.muted, "Team");
+  const x0 = x + styledWidth(ctx, ctx.theme.label, "Team") + 22;
   let cx = x0;
   let cy = y;
   d.team.forEach((p, i) => {
     const label = `@${p.login}`;
-    const itemW = AV * 2 + 8 + book.measure("mono-400", 11, label) + 22;
+    const itemW = AV * 2 + 8 + styledWidth(ctx, ctx.theme.meta, label) + 22;
     if (cx + itemW > x + w && cx > x0) {
       cx = x0;
       cy += 30;
@@ -45987,25 +46201,25 @@ function teamRow(d, ctx, x, y, w, id) {
     const ax = cx + AV;
     svg += p.avatar ? `<clipPath id="${id}${i}"><circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}"/></clipPath><image href="${esc2(p.avatar)}" x="${n(ax - AV)}" y="${n(cy - AV)}" width="${AV * 2}" height="${AV * 2}" clip-path="url(#${id}${i})" preserveAspectRatio="xMidYMid slice"/>` : `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="${t.accentSoft}"/>`;
     svg += `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="none" stroke="${t.border}"/>`;
-    svg += text2(book, "mono-400", 11, cx + AV * 2 + 8, cy + 4, t.text, label);
+    svg += meta2(ctx, cx + AV * 2 + 8, cy + 4, t.text, label);
     cx += itemW;
   });
   return { svg, height: cy - y + 30 };
 }
 function statusTag(d, ctx, x, y) {
-  const { t, book } = ctx;
+  const { t } = ctx;
   if (!d.live || !d.host)
     return "";
-  const label = statusLabel(d);
-  const w = measureSpaced(book, "mono-400", 10.5, label, 1.1);
-  return `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.positive}" fill-opacity=".2" class="tm-pulse"/>` + `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.positive}"/>` + text2(book, "mono-400", 10.5, x, y, t.positive, label, { spacing: 1.1, anchor: "end" });
+  const label2 = statusLabel(d);
+  const w = styledWidth(ctx, ctx.theme.label, label2);
+  return `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.positive}" fill-opacity=".2" class="tm-pulse"/>` + `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.positive}"/>` + label(ctx, x, y, t.positive, label2, { anchor: "end" });
 }
 function renderProject(m, ctx) {
   const d = m.data;
   return isSheet(ctx) ? renderSheet(m, d, ctx) : renderInstrument(m, d, ctx);
 }
 function eyebrowText(d) {
-  return [d.code, ...d.stack, ...d.network && !d.live ? [d.network.toUpperCase()] : []].join(" · ");
+  return [d.code, ...d.stack, ...d.network && !d.live ? [d.network === "mainnet" ? "Mainnet" : "Testnet"] : []].join(" · ");
 }
 function renderInstrument(m, d, ctx) {
   const { theme, t, book, animations } = ctx;
@@ -46020,7 +46234,7 @@ function renderInstrument(m, d, ctx) {
   body += text2(book, "sans-600", 28, P, y, t.text, fitText(book, "sans-600", 28, d.name, WIDTH - P * 2 - (hasSpark ? SPARK_W + 30 : 0)), { spacing: -0.6 });
   y += 26;
   const descW = WIDTH - P * 2 - (hasSpark ? SPARK_W + 40 : 0);
-  const lines = d.description ? wrapText(book, "sans-400", 13.5, d.description, descW, 2) : [];
+  const lines = d.description ? balanceText(book, "sans-400", 13.5, d.description, descW, 2) : [];
   lines.forEach((line, i) => {
     body += text2(book, "sans-400", 13.5, P, y + i * 20, t.muted, line, { cls: "tm-desc" });
   });
@@ -46028,7 +46242,7 @@ function renderInstrument(m, d, ctx) {
   if (hasSpark) {
     const sx = right - SPARK_W;
     const sy = 66;
-    body += text2(book, "mono-400", 9.5, right, sy - 8, t.muted, d.sparkLabel.toUpperCase(), { spacing: 1, anchor: "end" });
+    body += label(ctx, right, sy - 8, t.muted, d.sparkLabel, { anchor: "end" });
     body += `<g transform="translate(${n(sx)} ${n(sy)})">${sparkline({ values: d.spark, w: SPARK_W, h: SPARK_H, color: t.accent, animate: animations, id: "tm-spark" })}</g>`;
     y = Math.max(y, sy + SPARK_H);
   }
@@ -46072,13 +46286,13 @@ function renderSheet(m, d, ctx) {
   let left = "";
   let y = I + 30;
   const live = statusWidth(d, ctx);
-  left += theme.eyebrow({ x: px, y, t, text: d.network && !d.live ? `${d.code} · ${d.network.toUpperCase()}` : d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...live ? { maxWidth: leftW - 36 - live - 24 } : {} });
+  left += theme.eyebrow({ x: px, y, t, text: d.network && !d.live ? `${d.code} · ${d.network === "mainnet" ? "Mainnet" : "Testnet"}` : d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...live ? { maxWidth: leftW - 36 - live - 24 } : {} });
   if (d.live)
     left += statusTag(d, ctx, I + leftW - 16, y);
   y += 36;
   left += text2(book, "sans-600", 26, px, y, t.text, fitText(book, "sans-600", 26, d.name, leftW - 40), { spacing: -0.5 });
   y += 24;
-  const lines = d.description ? wrapText(book, "sans-400", 12.5, d.description, leftW - 40, 2) : [];
+  const lines = d.description ? balanceText(book, "sans-400", 12.5, d.description, leftW - 40, 2) : [];
   lines.forEach((line, i) => {
     left += text2(book, "sans-400", 12.5, px, y + i * 18, t.muted, line, { cls: "tm-desc" });
   });
@@ -46209,7 +46423,7 @@ function finish(m, ctx, body, bottom, footer) {
 }
 function renderMaintainer(m, ctx) {
   const d = m.data;
-  const { theme, t, book } = ctx;
+  const { theme, t } = ctx;
   const sheet = isSheet(ctx);
   const head = intro(ctx, { eyebrow: "Maintainer · Technical leadership", headline: `Maintaining projects built by ${formatNumber(d.people)} contributors`, verified: true });
   let body = head.svg;
@@ -46235,7 +46449,7 @@ function renderMaintainer(m, ctx) {
   const pw = WIDTH - px * 2;
   const blockTop = y;
   y += sheet ? 26 : 12;
-  body += text2(book, "mono-400", 10, px, y, t.muted, "CONTRIBUTORS BY REPOSITORY", { spacing: 1 });
+  body += label(ctx, px, y, t.muted, "Contributors by repository");
   y += 12;
   let bx = px;
   const shown = d.repos.slice(0, 6);
@@ -46258,12 +46472,12 @@ function renderMaintainer(m, ctx) {
     const solo = r.contributors === 0;
     body += `<rect x="${n(cx)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${solo ? t.faint : t.accent}" fill-opacity="${n(solo ? 1 : ops[i])}"/>`;
     const count = solo ? "solo" : formatNumber(r.contributors);
-    const countW = book.measure("mono-400", 11, count);
+    const countW = styledWidth(ctx, ctx.theme.meta, count);
     const right = cx + colW - (i % cols === cols - 1 ? 0 : 24);
-    body += text2(book, "mono-400", 11, cx + 16, cy, t.text, fitText(book, "mono-400", 11, r.name, right - cx - 16 - countW - 14));
-    body += text2(book, "mono-400", 11, right, cy, t.muted, count, { anchor: "end" });
+    body += meta2(ctx, cx + 16, cy, t.text, r.name, { max: right - cx - 16 - countW - 14 });
+    body += meta2(ctx, right, cy, t.muted, count, { anchor: "end" });
     if (r.mergeTime)
-      body += text2(book, "mono-400", 10, cx + 16, cy + 16, t.muted, `MEDIAN MERGE ${r.mergeTime.toUpperCase()} · 90D`, { spacing: 0.6 });
+      body += label(ctx, cx + 16, cy + 16, t.muted, `Median merge ${r.mergeTime} · 90d`);
   });
   y += Math.ceil(shown.length / cols) * rowH - 6;
   if (sheet) {
@@ -46306,13 +46520,13 @@ function renderFootprint(m, ctx) {
     const ix = sheet ? x + 16 : x;
     body += avatar(ctx, e.avatar, e.fullName, ix + 15, top + rowH / 2, `tm-av${i}`);
     body += text2(book, "sans-500", 14, ix + 42, top + rowH / 2 - 3, t.text, fitText(book, "sans-500", 14, e.fullName, colW - 60));
-    body += text2(book, "mono-400", 10.5, ix + 42, top + rowH / 2 + 14, t.muted, `${e.stars} stars · ${e.prs}`, { spacing: 0.3 });
+    body += meta2(ctx, ix + 42, top + rowH / 2 + 14, t.muted, `${e.stars} stars · ${e.prs}`);
   });
   const rows = Math.ceil(d.entries.length / 2);
   y += rows * rowH + (sheet ? (rows - 1) * SHEET_GAP : 0);
   if (d.more > 0) {
     y += 24;
-    body += text2(book, "mono-400", 10.5, sheet ? SHEET_INSET + 20 : head.x, y, t.accent, `+ ${d.more} more repositories with merged PRs`, { spacing: 0.4 });
+    body += meta2(ctx, sheet ? SHEET_INSET + 20 : head.x, y, t.accent, `+ ${d.more} more repositories with merged PRs`);
     y += 4;
   }
   return finish(m, ctx, body, y + (sheet ? 4 : 0), d.footer);
@@ -46354,11 +46568,13 @@ function renderStack(m, ctx) {
     y += 22;
   let bx = x;
   body += `<clipPath id="tm-bar"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="10" rx="5"/></clipPath><g clip-path="url(#tm-bar)">`;
-  for (const l of d.langs) {
+  const shade = (i) => theme.monochrome ? { fill: t.text, op: Math.max(0.16, 1 - i * 0.14) } : { fill: d.langs[i].color, op: 1 };
+  d.langs.forEach((l, i) => {
     const lw = l.share * w;
-    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(lw + 0.5)}" height="10" fill="${esc2(l.color)}"/>`;
+    const s = shade(i);
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(theme.monochrome ? Math.max(0, lw - 1.5) : lw + 0.5)}" height="10" fill="${esc2(s.fill)}"${s.op < 1 ? ` fill-opacity="${n(s.op)}"` : ""}/>`;
     bx += lw;
-  }
+  });
   body += `</g>`;
   y += 36;
   const cols = 4;
@@ -46366,9 +46582,10 @@ function renderStack(m, ctx) {
   d.langs.forEach((l, i) => {
     const cx = x + i % cols * colW;
     const cy = y + Math.floor(i / cols) * 24;
-    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${esc2(l.color)}"/>`;
+    const s = shade(i);
+    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${esc2(s.fill)}"${s.op < 1 ? ` fill-opacity="${n(s.op)}"` : ""}/>`;
     body += text2(book, "sans-500", 13, cx + 16, cy, t.text, fitText(book, "sans-500", 13, l.name, colW - 80));
-    body += text2(book, "mono-400", 11, cx + colW - 18, cy, t.muted, l.label, { anchor: "end" });
+    body += meta2(ctx, cx + colW - 18, cy, t.muted, l.label, { anchor: "end" });
   });
   y += Math.ceil(d.langs.length / cols) * 24 - 10;
   if (sheet) {
@@ -46384,7 +46601,7 @@ var SEGMENTS = [1, 0.78, 0.58, 0.42, 0.28];
 var r1 = (v) => Math.round(v * 10) / 10;
 function renderContributions(m, ctx) {
   const d = m.data;
-  const { theme, t, book, animations } = ctx;
+  const { theme, t, animations } = ctx;
   const sheet = isSheet(ctx);
   const head = intro(ctx, { eyebrow: "Contributions · Last 12 months", headline: `${d.total} contributions in the last year`, verified: true });
   let body = head.svg;
@@ -46397,7 +46614,7 @@ function renderContributions(m, ctx) {
   const top = head.y + (sheet ? SHEET_GAP + 34 : 34);
   const panelTop = head.y + SHEET_GAP;
   for (const mo of d.months)
-    body += text2(book, "mono-400", 9, x0 + mo.week * pitch, top - 10, t.muted, mo.label.toUpperCase(), { spacing: 0.8 });
+    body += label(ctx, x0 + mo.week * pitch, top - 10, t.muted, mo.label);
   const rows = 7;
   body += `<defs><pattern id="tm-cal" x="${n(x0)}" y="${n(top)}" width="${n(pitch)}" height="${n(pitch)}" patternUnits="userSpaceOnUse"><rect width="${n(cell)}" height="${n(cell)}" rx="2.5" fill="${t.text}" fill-opacity=".07"/></pattern>` + LEVEL_OPACITY.slice(1).map((o, i) => `<rect id="tm-l${i + 1}" width="${n(cell)}" height="${n(cell)}" rx="2.5" fill="${t.accent}" fill-opacity="${o}"/>`).join("") + `</defs><rect x="${n(x0)}" y="${n(top)}" width="${n(pitch * cols)}" height="${n(pitch * rows)}" fill="url(#tm-cal)"/>`;
   const plan = animations ? planSnake(d.weeks) : null;
@@ -46424,14 +46641,14 @@ function renderContributions(m, ctx) {
   let y = top + rows * pitch + 22;
   const right = x0 + pitch * cols - 3;
   const sw = cell;
-  const moreW = book.measure("mono-400", 9.5, "MORE") + 3;
+  const moreW = styledWidth(ctx, ctx.theme.label, "More") + 3;
   let lx = right - moreW - 10 - 5 * (sw + 3) + 3;
-  body += text2(book, "mono-400", 9.5, lx - 10, y, t.muted, "LESS", { anchor: "end", spacing: 0.8 });
+  body += label(ctx, lx - 10, y, t.muted, "Less", { anchor: "end" });
   LEVEL_OPACITY.forEach((o, i) => {
     body += `<rect x="${n(lx)}" y="${n(y - sw + 2)}" width="${n(sw)}" height="${n(sw)}" rx="2.5" fill="${i === 0 ? t.text : t.accent}" fill-opacity="${i === 0 ? 0.07 : o}"/>`;
     lx += sw + 3;
   });
-  body += text2(book, "mono-400", 9.5, right, y, t.muted, "MORE", { anchor: "end", spacing: 0.8 });
+  body += label(ctx, right, y, t.muted, "More", { anchor: "end" });
   y += 8;
   if (sheet) {
     body = body.replace(head.svg, head.svg + theme.panel({ x: SHEET_INSET, y: panelTop, w: WIDTH - SHEET_INSET * 2, h: y - panelTop + 10, t }));
@@ -46452,7 +46669,8 @@ function renderPortrait(m, ctx) {
   let y = sheet ? SHEET_INSET + 30 : 40;
   let body = theme.eyebrow({ x: inner, y, t, text: `Portrait · @${d.login}`, right: W - inner, maxWidth: W - inner * 2 });
   y += 22;
-  const p = drawPortrait(book, t, d.rows, inner, y, W - inner * 2, animations);
+  const rows = ctx.mode === "dark" && d.rowsLight?.length ? d.rowsLight : d.rows;
+  const p = d.style === "halftone" ? drawHalftone(t, rows, inner, y, W - inner * 2, HALFTONE_LEVELS, animations) : drawPortrait(book, t, rows, inner, y, W - inner * 2, animations);
   y += p.height + (sheet ? 16 : 10);
   if (sheet)
     body = theme.panel({ x: SHEET_INSET, y: SHEET_INSET, w: W - SHEET_INSET * 2, h: y - SHEET_INSET, t }) + body;
@@ -46489,7 +46707,7 @@ function renderFocus(m, ctx) {
   });
   body += `</g>`;
   y += 34;
-  const shareW = measureSpaced(book, "mono-400", 11, "100%", 0) + 6;
+  const shareW = styledWidth(ctx, ctx.theme.meta, "100%") + 6;
   const countW = 90;
   d.repos.forEach((r, i) => {
     const cy = y + i * 26;
@@ -46497,8 +46715,8 @@ function renderFocus(m, ctx) {
       body += theme.divider({ x1: x, x2: x + w, y: cy - 17, t });
     body += `<rect x="${n(x)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(op(i))}"/>`;
     body += text2(book, "sans-500", 13, x + 18, cy, t.text, fitText(book, "sans-500", 13, r.name, w - 18 - countW - shareW - 20));
-    body += text2(book, "mono-400", 11, x + w - shareW - 14, cy, t.muted, `${r.count}`, { anchor: "end" });
-    body += text2(book, "mono-400", 11, x + w, cy, t.accent, r.label, { anchor: "end" });
+    body += meta2(ctx, x + w - shareW - 14, cy, t.muted, `${r.count}`, { anchor: "end" });
+    body += meta2(ctx, x + w, cy, t.accent, r.label, { anchor: "end" });
   });
   y += (d.repos.length - 1) * 26 + 8;
   if (sheet) {
@@ -46524,16 +46742,15 @@ function renderNotable(m, ctx) {
     const ry = y + i * rowH;
     if (i > 0)
       body += theme.divider({ x1: x, x2: x + w, y: ry, t });
-    const status = it.status.toUpperCase();
-    const statusW = measureSpaced(book, "mono-400", 10, status, 0.8);
-    const sizeW = book.measure("mono-400", 11, `${it.additions} ${it.deletions}`) + 8;
+    const statusW = styledWidth(ctx, ctx.theme.label, it.status);
+    const sizeW = styledWidth(ctx, ctx.theme.meta, `${it.additions} ${it.deletions}`) + 8;
     const rightW = Math.max(statusW, sizeW);
-    body += text2(book, "mono-400", 10, x, ry + 20, t.muted, fitText(book, "mono-400", 10, it.repo.toUpperCase(), w - rightW - 30, 0.8), { spacing: 0.8 });
+    body += label(ctx, x, ry + 20, t.muted, it.repo, { max: w - rightW - 30 });
     body += text2(book, "sans-500", 14, x, ry + 40, t.text, fitText(book, "sans-500", 14, it.title, w - rightW - 30));
-    body += text2(book, "mono-400", 10, x + w, ry + 20, it.merged ? t.positive : t.muted, status, { anchor: "end", spacing: 0.8 });
-    const delW = book.measure("mono-400", 11, it.deletions);
-    body += text2(book, "mono-400", 11, x + w, ry + 40, t.muted, it.deletions, { anchor: "end" });
-    body += text2(book, "mono-400", 11, x + w - delW - 8, ry + 40, t.positive, it.additions, { anchor: "end" });
+    body += label(ctx, x + w, ry + 20, it.merged ? t.positive : t.muted, it.status, { anchor: "end" });
+    const delW = styledWidth(ctx, ctx.theme.meta, it.deletions);
+    body += meta2(ctx, x + w, ry + 40, t.muted, it.deletions, { anchor: "end" });
+    body += meta2(ctx, x + w - delW - 8, ry + 40, t.positive, it.additions, { anchor: "end" });
   });
   y += d.items.length * rowH;
   if (sheet) {
@@ -46549,6 +46766,10 @@ var BASES = {
     dark: { bg: "#06080c", bgGlow: "#0f1b2e", surface: "#0a0d13", border: "#1c2230", text: "#e8edf5", muted: "#8995aa", faint: "#3b4a66", positive: "#5fd0a0" },
     light: { bg: "#fbfcfd", bgGlow: "#e9f0fa", surface: "#ffffff", border: "#d8dee8", text: "#0d1420", muted: "#566276", faint: "#b4bdcb", positive: "#0d7a3e" }
   },
+  folio: {
+    dark: { bg: "#09090b", bgGlow: "#141417", surface: "#111113", border: "#232327", text: "#f4f4f5", muted: "#a1a1aa", faint: "#3f3f46", positive: "#4ade80" },
+    light: { bg: "#ffffff", bgGlow: "#f6f6f7", surface: "#fafafa", border: "#e4e4e7", text: "#09090b", muted: "#52525b", faint: "#d4d4d8", positive: "#15803d" }
+  },
   specsheet: {
     dark: { bg: "#0b0c0f", bgGlow: "#ffffff12", surface: "#111318", border: "#1f2229", text: "#f1f3f6", muted: "#8f96a2", faint: "#2a2e37", positive: "#7ee2a8" },
     light: { bg: "#f2f3f5", bgGlow: "#00000014", surface: "#ffffff", border: "#e1e4e9", text: "#0e1116", muted: "#575e6a", faint: "#c9ced6", positive: "#0d7a3e" }
@@ -46560,7 +46781,8 @@ var ACCENT = {
   amber: { dark: "#f5b84a", light: "#8a5700" },
   violet: { dark: "#a99bff", light: "#5a3fc4" },
   rose: { dark: "#ff7aa2", light: "#b0204f" },
-  lime: { dark: "#c6ff3d", light: "#4a6b00" }
+  lime: { dark: "#c6ff3d", light: "#4a6b00" },
+  mono: { dark: "#f4f4f5", light: "#09090b" }
 };
 function tokens(theme, mode, accent) {
   const a = ACCENT[accent][mode];
@@ -46573,6 +46795,10 @@ var LABEL_SPACING = 1.1;
 function instrument(book) {
   const theme = {
     name: "instrument",
+    label: { face: "mono-400", size: 10, spacing: 1, caps: true },
+    meta: { face: "mono-400", size: 11, spacing: 0, caps: false },
+    role: { face: "mono-400", size: 11, spacing: 1.2, caps: true, accent: true },
+    monochrome: false,
     book,
     padding: 30,
     metricHeight: 70,
@@ -46618,6 +46844,10 @@ function instrument(book) {
 function specsheet(book) {
   const theme = {
     name: "specsheet",
+    label: { face: "mono-400", size: 10, spacing: 1, caps: true },
+    meta: { face: "mono-400", size: 11, spacing: 0, caps: false },
+    role: { face: "mono-400", size: 11, spacing: 1.2, caps: true, accent: true },
+    monochrome: false,
     book,
     padding: 26,
     metricHeight: 74,
@@ -46656,9 +46886,69 @@ function specsheet(book) {
   return theme;
 }
 
+// src/render/themes/folio.ts
+var MONTHS2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function footerText(s) {
+  const snap = s.match(/^SNAPSHOT (\d{4})-(\d{2})-(\d{2})/);
+  if (snap)
+    return `Updated ${MONTHS2[Number(snap[2]) - 1]} ${Number(snap[3])}, ${snap[1]}`;
+  return s.replace(/^SRC /, "Source · ");
+}
+function folio(book) {
+  const theme = {
+    name: "folio",
+    book,
+    padding: 36,
+    metricHeight: 78,
+    footerHeight: 58,
+    label: { face: "sans-500", size: 12.5, spacing: 0, caps: false },
+    meta: { face: "sans-400", size: 13, spacing: 0, caps: false },
+    role: { face: "sans-500", size: 14.5, spacing: 0, caps: false, accent: false },
+    monochrome: true,
+    frame({ width, height, t, body, title, desc, footer, style }) {
+      const r = 18;
+      const fy = height - 20;
+      const right = footerText(footer.right);
+      const rightW = measureSpaced(book, "sans-400", 11.5, right, 0);
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="tm-title tm-desc">` + `<title id="tm-title">${esc2(title)}</title><desc id="tm-desc">${esc2(desc)}</desc>` + `<style>/*TM_FONTS*/${style ?? ""}</style>` + `<defs><linearGradient id="tm-glow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.bgGlow}"/><stop offset=".55" stop-color="${t.bg}"/></linearGradient>` + `<clipPath id="tm-clip"><rect width="${width}" height="${height}" rx="${r}"/></clipPath></defs>` + `<g clip-path="url(#tm-clip)"><rect width="${width}" height="${height}" fill="url(#tm-glow)"/>` + `<line x1="${r}" y1="0.5" x2="${width - r}" y2="0.5" stroke="${t.text}" stroke-opacity=".07"/></g>` + `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${r}" fill="none" stroke="${t.border}"/>` + body + `<line x1="${theme.padding}" y1="${n(fy - 22)}" x2="${width - theme.padding}" y2="${n(fy - 22)}" stroke="${t.border}"/>` + text2(book, "sans-400", 11.5, theme.padding, fy, t.muted, fitText(book, "sans-400", 11.5, footerText(footer.left), width - theme.padding * 2 - rightW - 24)) + text2(book, "sans-400", 11.5, width - theme.padding, fy, t.muted, right, { anchor: "end" }) + `</svg>`;
+    },
+    eyebrow({ x, y, t, text: label, verified, evidence, right, maxWidth }) {
+      const tag = verified ? "Verified" : evidence ? "Evidence" : "";
+      const tagW = tag && right !== undefined ? measureSpaced(book, "sans-500", 12.5, tag, 0) + 20 : 0;
+      const room = Math.min(maxWidth ?? Infinity, right !== undefined ? right - x - (tagW ? tagW + 32 : 0) : Infinity);
+      let out = text2(book, "sans-500", 12.5, x, y, t.muted, fitText(book, "sans-500", 12.5, label, room));
+      if (tag && right !== undefined) {
+        const cx = right - tagW + 6;
+        const cy = y - 4.2;
+        out += verified ? `<circle cx="${n(cx)}" cy="${n(cy)}" r="6.5" fill="${t.text}"/><path d="M${n(cx - 3)},${n(cy + 0.2)} l2.1,2.1 l3.9,-4.2" fill="none" stroke="${t.bg}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>` : `<circle cx="${n(cx)}" cy="${n(cy)}" r="5.8" fill="none" stroke="${t.muted}" stroke-width="1.3"/><circle cx="${n(cx)}" cy="${n(cy)}" r="1.8" fill="${t.muted}"/>`;
+        out += text2(book, "sans-500", 12.5, right, y, verified ? t.text : t.muted, tag, { anchor: "end" });
+      }
+      return out;
+    },
+    metric({ x, y, w, t, label, value, delta, first }) {
+      const ix = first ? x : x + 22;
+      return (first ? "" : `<line x1="${n(x)}" y1="${n(y + 6)}" x2="${n(x)}" y2="${n(y + theme.metricHeight - 10)}" stroke="${t.border}"/>`) + text2(book, "sans-500", 12.5, ix, y + 22, t.muted, fitText(book, "sans-500", 12.5, label, w - (ix - x) - 12)) + text2(book, "sans-600", 31, ix, y + 58, t.text, value, { spacing: -1, cls: "tm-num" }) + (delta ? text2(book, "sans-500", 11.5, ix, y + 75, t.muted, delta, { cls: "tm-num" }) : "");
+    },
+    chip({ x, y, t, text: label }) {
+      const w = book.measure("sans-500", 11.5, label) + 20;
+      return {
+        width: w,
+        svg: `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="22" rx="11" fill="none" stroke="${t.border}"/>` + text2(book, "sans-500", 11.5, x + 10, y + 15, t.muted, label)
+      };
+    },
+    divider({ x1, x2, y, t }) {
+      return `<line x1="${n(x1)}" y1="${n(y)}" x2="${n(x2)}" y2="${n(y)}" stroke="${t.border}"/>`;
+    },
+    panel() {
+      return "";
+    }
+  };
+  return theme;
+}
+
 // src/render/themes/index.ts
 function getTheme(name, book) {
-  return name === "specsheet" ? specsheet(book) : instrument(book);
+  return name === "specsheet" ? specsheet(book) : name === "folio" ? folio(book) : instrument(book);
 }
 
 // src/render/render.ts
@@ -46681,7 +46971,7 @@ async function renderComponent(m, o) {
   if (!render)
     throw new Error(`no renderer for component kind "${m.kind}"`);
   o.book.reset();
-  const ctx = { theme: getTheme(o.theme, o.book), t: tokens(o.theme, o.mode, o.accent), book: o.book, animations: o.animations, snapshotDate: o.snapshotDate };
+  const ctx = { theme: getTheme(o.theme, o.book), t: tokens(o.theme, o.mode, o.accent), book: o.book, animations: o.animations, snapshotDate: o.snapshotDate, mode: o.mode };
   const svg = render(m, ctx);
   const css = await o.book.css();
   return svg.replace("/*TM_FONTS*/", css + BASE_STYLE + (o.animations ? MOTION : ""));

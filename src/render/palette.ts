@@ -22,6 +22,10 @@ const BASES: Record<ThemeName, Record<Mode, Base>> = {
     dark: { bg: "#06080c", bgGlow: "#0f1b2e", surface: "#0a0d13", border: "#1c2230", text: "#e8edf5", muted: "#8995aa", faint: "#3b4a66", positive: "#5fd0a0" },
     light: { bg: "#fbfcfd", bgGlow: "#e9f0fa", surface: "#ffffff", border: "#d8dee8", text: "#0d1420", muted: "#566276", faint: "#b4bdcb", positive: "#0d7a3e" },
   },
+  folio: {
+    dark: { bg: "#09090b", bgGlow: "#141417", surface: "#111113", border: "#232327", text: "#f4f4f5", muted: "#a1a1aa", faint: "#3f3f46", positive: "#4ade80" },
+    light: { bg: "#ffffff", bgGlow: "#f6f6f7", surface: "#fafafa", border: "#e4e4e7", text: "#09090b", muted: "#52525b", faint: "#d4d4d8", positive: "#15803d" },
+  },
   specsheet: {
     dark: { bg: "#0b0c0f", bgGlow: "#ffffff12", surface: "#111318", border: "#1f2229", text: "#f1f3f6", muted: "#8f96a2", faint: "#2a2e37", positive: "#7ee2a8" },
     light: { bg: "#f2f3f5", bgGlow: "#00000014", surface: "#ffffff", border: "#e1e4e9", text: "#0e1116", muted: "#575e6a", faint: "#c9ced6", positive: "#0d7a3e" },
@@ -35,6 +39,8 @@ const ACCENT: Record<Accent, Record<Mode, string>> = {
   violet: { dark: "#a99bff", light: "#5a3fc4" },
   rose: { dark: "#ff7aa2", light: "#b0204f" },
   lime: { dark: "#c6ff3d", light: "#4a6b00" },
+  /** Ink: the theme's text color, for a fully monochrome card. */
+  mono: { dark: "#f4f4f5", light: "#09090b" },
 };
 
 export function tokens(theme: ThemeName, mode: Mode, accent: Accent): Tokens {

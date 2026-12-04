@@ -1,5 +1,5 @@
 import type { ThemeName } from "../../config/schema";
-import type { FontBook } from "../fonts";
+import type { FaceId, FontBook } from "../fonts";
 import type { Tokens } from "../palette";
 
 export interface FrameOptions {
@@ -24,8 +24,25 @@ export interface MetricOptions {
   first?: boolean;
 }
 
+/** A text style a theme applies to small labels and secondary data. */
+export interface TypeStyle {
+  face: FaceId;
+  size: number;
+  spacing: number;
+  /** Labels are written in sentence case and uppercased by themes that want caps. */
+  caps: boolean;
+}
+
 export interface Theme {
   name: ThemeName;
+  /** Small labels: section titles, metric captions, legends, dates. */
+  label: TypeStyle;
+  /** Secondary data next to a label: counts, repository names, sizes. */
+  meta: TypeStyle;
+  /** The role line under the name on the header card. */
+  role: TypeStyle & { accent: boolean };
+  /** Draw category colors (languages) as shades of ink instead of their own hues. */
+  monochrome: boolean;
   book: FontBook;
   /** Inner horizontal padding of the card. */
   padding: number;

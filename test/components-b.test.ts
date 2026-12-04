@@ -103,7 +103,7 @@ describe("stack", () => {
     const m = models().models.find((x) => x.key === "stack")!;
     const svg = await renderComponent(m, opts());
     for (const l of ["TypeScript", "Rust", "Cairo"]) expect(svg).toContain(l);
-    expect(svg).toContain("50.0%");
+    expect(svg).toContain(">50%<");
   });
 
   test("is skipped when empty", () => {

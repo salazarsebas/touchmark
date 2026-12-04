@@ -2,7 +2,7 @@ import type { AchievementsData, ComponentModel, FootprintData, MaintainerData, S
 import { formatNumber } from "../../model/format";
 import { esc, n, text } from "../svg";
 import { fitText } from "../text";
-import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, WIDTH } from "./context";
+import { isSheet, label, meta, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, styledWidth, WIDTH } from "./context";
 import { achievementRows } from "./rows";
 
 interface Intro {
@@ -34,7 +34,7 @@ export function finish(m: ComponentModel, ctx: RenderContext, body: string, bott
 
 export function renderMaintainer(m: ComponentModel, ctx: RenderContext): string {
   const d = m.data as MaintainerData;
-  const { theme, t, book } = ctx;
+  const { theme, t } = ctx;
   const sheet = isSheet(ctx);
   const head = intro(ctx, { eyebrow: "Maintainer · Technical leadership", headline: `Maintaining projects built by ${formatNumber(d.people)} contributors`, verified: true });
   let body = head.svg;
@@ -62,7 +62,7 @@ export function renderMaintainer(m: ComponentModel, ctx: RenderContext): string 
   const pw = WIDTH - px * 2;
   const blockTop = y;
   y += sheet ? 26 : 12;
-  body += text(book, "mono-400", 10, px, y, t.muted, "CONTRIBUTORS BY REPOSITORY", { spacing: 1 });
+  body += label(ctx, px, y, t.muted, "Contributors by repository");
   y += 12;
   let bx = px;
   const shown = d.repos.slice(0, 6);
@@ -85,11 +85,11 @@ export function renderMaintainer(m: ComponentModel, ctx: RenderContext): string 
     const solo = r.contributors === 0;
     body += `<rect x="${n(cx)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${solo ? t.faint : t.accent}" fill-opacity="${n(solo ? 1 : ops[i]!)}"/>`;
     const count = solo ? "solo" : formatNumber(r.contributors);
-    const countW = book.measure("mono-400", 11, count);
+    const countW = styledWidth(ctx, ctx.theme.meta, count);
     const right = cx + colW - (i % cols === cols - 1 ? 0 : 24);
-    body += text(book, "mono-400", 11, cx + 16, cy, t.text, fitText(book, "mono-400", 11, r.name, right - cx - 16 - countW - 14));
-    body += text(book, "mono-400", 11, right, cy, t.muted, count, { anchor: "end" });
-    if (r.mergeTime) body += text(book, "mono-400", 10, cx + 16, cy + 16, t.muted, `MEDIAN MERGE ${r.mergeTime.toUpperCase()} · 90D`, { spacing: 0.6 });
+    body += meta(ctx, cx + 16, cy, t.text, r.name, { max: right - cx - 16 - countW - 14 });
+    body += meta(ctx, right, cy, t.muted, count, { anchor: "end" });
+    if (r.mergeTime) body += label(ctx, cx + 16, cy + 16, t.muted, `Median merge ${r.mergeTime} · 90d`);
   });
   y += Math.ceil(shown.length / cols) * rowH - 6;
   if (sheet) {
@@ -135,13 +135,13 @@ export function renderFootprint(m: ComponentModel, ctx: RenderContext): string {
     const ix = sheet ? x + 16 : x;
     body += avatar(ctx, e.avatar, e.fullName, ix + 15, top + rowH / 2, `tm-av${i}`);
     body += text(book, "sans-500", 14, ix + 42, top + rowH / 2 - 3, t.text, fitText(book, "sans-500", 14, e.fullName, colW - 60));
-    body += text(book, "mono-400", 10.5, ix + 42, top + rowH / 2 + 14, t.muted, `${e.stars} stars · ${e.prs}`, { spacing: 0.3 });
+    body += meta(ctx, ix + 42, top + rowH / 2 + 14, t.muted, `${e.stars} stars · ${e.prs}`);
   });
   const rows = Math.ceil(d.entries.length / 2);
   y += rows * rowH + (sheet ? (rows - 1) * SHEET_GAP : 0);
   if (d.more > 0) {
     y += 24;
-    body += text(book, "mono-400", 10.5, sheet ? SHEET_INSET + 20 : head.x, y, t.accent, `+ ${d.more} more repositories with merged PRs`, { spacing: 0.4 });
+    body += meta(ctx, sheet ? SHEET_INSET + 20 : head.x, y, t.accent, `+ ${d.more} more repositories with merged PRs`);
     y += 4;
   }
   return finish(m, ctx, body, y + (sheet ? 4 : 0), d.footer);
@@ -184,11 +184,14 @@ export function renderStack(m: ComponentModel, ctx: RenderContext): string {
   if (sheet) y += 22;
   let bx = x;
   body += `<clipPath id="tm-bar"><rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="10" rx="5"/></clipPath><g clip-path="url(#tm-bar)">`;
-  for (const l of d.langs) {
+  // Monochrome themes shade languages in ink, darkest first, with a hairline gap between segments.
+  const shade = (i: number) => (theme.monochrome ? { fill: t.text, op: Math.max(0.16, 1 - i * 0.14) } : { fill: d.langs[i]!.color, op: 1 });
+  d.langs.forEach((l, i) => {
     const lw = l.share * w;
-    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(lw + 0.5)}" height="10" fill="${esc(l.color)}"/>`;
+    const s = shade(i);
+    body += `<rect x="${n(bx)}" y="${n(y)}" width="${n(theme.monochrome ? Math.max(0, lw - 1.5) : lw + 0.5)}" height="10" fill="${esc(s.fill)}"${s.op < 1 ? ` fill-opacity="${n(s.op)}"` : ""}/>`;
     bx += lw;
-  }
+  });
   body += `</g>`;
   y += 36;
   const cols = 4;
@@ -196,9 +199,10 @@ export function renderStack(m: ComponentModel, ctx: RenderContext): string {
   d.langs.forEach((l, i) => {
     const cx = x + (i % cols) * colW;
     const cy = y + Math.floor(i / cols) * 24;
-    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${esc(l.color)}"/>`;
+    const s = shade(i);
+    body += `<circle cx="${n(cx + 4)}" cy="${n(cy - 4)}" r="4" fill="${esc(s.fill)}"${s.op < 1 ? ` fill-opacity="${n(s.op)}"` : ""}/>`;
     body += text(book, "sans-500", 13, cx + 16, cy, t.text, fitText(book, "sans-500", 13, l.name, colW - 80));
-    body += text(book, "mono-400", 11, cx + colW - 18, cy, t.muted, l.label, { anchor: "end" });
+    body += meta(ctx, cx + colW - 18, cy, t.muted, l.label, { anchor: "end" });
   });
   y += Math.ceil(d.langs.length / cols) * 24 - 10;
   if (sheet) {

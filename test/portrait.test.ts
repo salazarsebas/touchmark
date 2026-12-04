@@ -6,7 +6,7 @@ import { Resvg } from "@resvg/resvg-js";
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import { decodeImage, type RGBAImage } from "../src/data/image";
-import { loadPortrait, RAMP, refreshPortrait, subjectMask, toAscii } from "../src/data/portrait";
+import { decolorize, loadPortrait, RAMP, refreshPortrait, subjectMask, toAscii, toHalftone } from "../src/data/portrait";
 import { buildModels } from "../src/model/models";
 import { buildBlock } from "../src/output/readme";
 import { FontBook } from "../src/render/fonts";
@@ -119,7 +119,7 @@ describe("loadPortrait", () => {
 
   test("falls back to the previous portrait only when the source is unchanged", async () => {
     const failing = (async () => new Response("nope", { status: 502 })) as unknown as typeof fetch;
-    const previous = { source: "avatar", rows: ["  @@  "] };
+    const previous = { source: "avatar", style: "halftone" as const, rows: ["0880"] };
     const warnings: string[] = [];
     const kept = await refreshPortrait({ image: "avatar", columns: 24, login: "me", cwd: "/", fetch: failing }, previous, warnings);
     expect(kept).toEqual(previous);
@@ -133,9 +133,10 @@ describe("portrait models and rendering", () => {
   const rows = toAscii(disk(), { columns: 56 });
   const snap = () => ({ ...fixtureSnapshot(), portrait: { source: "avatar", rows } });
 
-  test("config defaults to the avatar at 56 columns, placed in the header", () => {
+  test("config defaults to a halftone of the avatar, placed in the header", () => {
     const cfg = fixtureConfig("portrait: {}\n");
-    expect(cfg.portrait).toEqual({ image: "avatar", columns: 56, header: true });
+    expect(cfg.portrait).toEqual({ image: "avatar", style: "halftone", header: true });
+    expect(fixtureConfig("portrait: { style: ascii, columns: 40 }\n").portrait).toMatchObject({ style: "ascii", columns: 40 });
     expect(() => fixtureConfig("portrait: { columns: 200 }\n")).toThrow();
   });
 
@@ -182,5 +183,60 @@ describe("portrait models and rendering", () => {
     expect(svg).not.toContain("tm-pr");
     expect(svg).not.toContain("tm-scan");
     expect(svg).toContain("@");
+  });
+});
+
+describe("halftone and ink direction", () => {
+  test("light ink marks bright areas and dark ink marks shadow", () => {
+    // Left half dark, right half light, on a transparent background so the whole square is the subject.
+    const size = 64;
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const inside = x > 4 && x < size - 4 && y > 4 && y < size - 4;
+        const v = x < size / 2 ? 30 : 230;
+        data.set(inside ? [v, v, v, 255] : [0, 0, 0, 0], (y * size + x) * 4);
+      }
+    const img = { width: size, height: size, data };
+    const level = (row: string, at: number) => Number(row[at]);
+    const dark = toHalftone(img, { columns: 20 });
+    const light = toHalftone(img, { columns: 20, ink: "light" });
+    const mid = Math.floor(dark.length / 2);
+    expect(level(dark[mid]!, 4)).toBeGreaterThan(level(dark[mid]!, 15));
+    expect(level(light[mid]!, 15)).toBeGreaterThan(level(light[mid]!, 4));
+    expect(dark.every((r) => /^[0-8]+$/.test(r))).toBe(true);
+  });
+
+  test("decolorize separates colors of equal luminance", () => {
+    // Orange and gray with nearly the same luminance; plain luminance would merge them.
+    const data = new Uint8Array(2 * 1 * 4);
+    data.set([230, 120, 40, 255], 0);
+    data.set([134, 134, 134, 255], 4);
+    const g = decolorize({ width: 2, height: 1, data }, new Float32Array([1, 1]));
+    expect(Math.abs(g[0]! - g[1]!)).toBeGreaterThan(0.15);
+  });
+
+  test("loadPortrait builds both ink variants in the configured style", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tm-portrait-"));
+    writeFileSync(join(dir, "me.png"), pngBytes(disk()));
+    const ht = await loadPortrait({ image: "me.png", login: "me", cwd: dir });
+    expect(ht.style).toBe("halftone");
+    expect(ht.rows[0]!.length).toBe(64);
+    expect(ht.rowsLight).toBeDefined();
+    const ascii = await loadPortrait({ image: "me.png", style: "ascii", login: "me", cwd: dir });
+    expect(ascii.rows[0]!.length).toBe(56);
+  });
+
+  test("dark cards draw the light-ink halftone as dot paths", async () => {
+    const snap = { ...fixtureSnapshot(), portrait: { source: "avatar", style: "halftone" as const, rows: ["0123", "8765"], rowsLight: ["8888", "8888"] } };
+    const { models } = buildModels(fixtureConfig("portrait: {}\n"), snap, fixtureHistory(1));
+    const header = models.find((m) => m.kind === "header")!;
+    const dark = await renderComponent(header, { theme: "folio", mode: "dark", accent: "mono", animations: true, book, snapshotDate: "2026-12-01" });
+    const light = await renderComponent(header, { theme: "folio", mode: "light", accent: "mono", animations: true, book, snapshotDate: "2026-12-01" });
+    expect(dark).toContain('stroke-linecap="round"');
+    expect((dark.match(/h0/g) ?? []).length).toBe(8);
+    expect((light.match(/h0/g) ?? []).length).toBe(7);
+    expect(dark).toMatch(/prefers-reduced-motion: reduce\)\{\.tm-ht/);
+    expect(() => new Resvg(dark).render()).not.toThrow();
   });
 });

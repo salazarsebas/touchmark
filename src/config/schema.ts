@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-export const THEMES = ["instrument", "specsheet"] as const;
-export const ACCENTS = ["blue", "green", "amber", "violet", "rose", "lime"] as const;
+export const THEMES = ["instrument", "specsheet", "folio"] as const;
+export const ACCENTS = ["blue", "green", "amber", "violet", "rose", "lime", "mono"] as const;
 export const METRIC_KEYS = ["stars", "forks", "contributors", "merged_prs", "releases", "downloads", "downloads_recent"] as const;
 export const HEADER_METRIC_KEYS = ["contributors", "forks", "merged_prs", "downloads", "reviews"] as const;
 export const EVIDENCE = ["traction", "recognition", "product"] as const;
@@ -72,7 +72,8 @@ export const configSchema = z
     portrait: z
       .object({
         image: text.default("avatar"),
-        columns: z.number().int().min(24).max(96).default(56),
+        style: z.enum(["halftone", "ascii"]).default("halftone"),
+        columns: z.number().int().min(24).max(96).optional(),
         header: z.boolean().default(true),
       })
       .strict()

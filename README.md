@@ -88,7 +88,7 @@ Run the workflow once from the Actions tab. Touchmark commits the SVGs to a `tou
 
 ## Gallery
 
-Each card comes in two themes, with light and dark variants that follow the viewer's GitHub setting.
+Each card comes in three themes, with light and dark variants that follow the viewer's GitHub setting.
 
 ### Instrument (default)
 
@@ -134,6 +134,25 @@ Each card comes in two themes, with light and dark variants that follow the view
   <img alt="Specsheet recognition card with evidence links" src="docs/gallery/specsheet-achievements-light.svg" width="830">
 </picture>
 
+### Folio
+
+A quiet, monochrome theme: sentence-case labels, hairline rules and ink that is white on dark and near-black on light. Pair it with `accent: mono`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/folio-header-portrait-dark.svg">
+  <img alt="Folio header card with a halftone portrait" src="docs/gallery/folio-header-portrait-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/folio-maintainer-dark.svg">
+  <img alt="Folio maintainer card" src="docs/gallery/folio-maintainer-light.svg" width="830">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/folio-contributions-dark.svg">
+  <img alt="Folio contribution graph with the snake" src="docs/gallery/folio-contributions-light.svg" width="830">
+</picture>
+
 <sub>Gallery cards use a fictional demo profile.</sub>
 
 ## Components
@@ -146,7 +165,7 @@ Each card comes in two themes, with light and dark variants that follow the view
 | `footprint` | External repositories where your pull requests were merged, ranked by relevance rather than count. |
 | `achievements` | Awards, grants and selections, each tied to a public link. |
 | `stack` | Languages weighted by how much of each repository you actually wrote. |
-| `portrait` | Your avatar or a photo drawn in ASCII and typed in row by row. It also goes inside the header with `portrait.header`. |
+| `portrait` | Your avatar or a photo as a halftone or in ASCII, in a single ink. It also goes inside the header with `portrait.header`. |
 | `focus` | Where your public work went over the last 90 days, by repository. |
 | `notable` | Pull requests you choose to highlight, with their size and merge date. |
 | `contributions` | Your contribution graph for the last year, with an animated snake that eats the active days and lets them grow back. |

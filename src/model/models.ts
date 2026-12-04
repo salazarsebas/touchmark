@@ -41,6 +41,9 @@ export interface HeaderData {
   footer: string;
   /** ASCII rows drawn beside the name when the portrait is placed in the header. */
   portrait?: string[];
+  /** The light-ink variant for dark cards. */
+  portraitLight?: string[];
+  portraitStyle?: "halftone" | "ascii";
 }
 
 export interface ProjectData {
@@ -101,7 +104,7 @@ function buildHeader(cfg: Config, snap: Snapshot, hist: History): ComponentModel
   const chosen = cfg.header.metrics.filter((k) => !(k === "downloads" && Object.keys(snap.packages).length === 0)).map((k) => values[k]);
   const metrics = chosen.map((v) => view(v.label, v.raw, formatDelta(delta(hist, v.key, TREND_DAYS), TREND_DAYS)));
   const hosts = ["api.github.com", ...(Object.keys(snap.packages).length ? [...new Set(Object.values(snap.packages).map((p) => hostOf(p.url)))] : [])];
-  const data: HeaderData = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts), ...(cfg.portrait?.header && snap.portrait ? { portrait: snap.portrait.rows } : {}) };
+  const data: HeaderData = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts), ...(cfg.portrait?.header && snap.portrait ? { portrait: snap.portrait.rows, portraitStyle: snap.portrait.style ?? "ascii", ...(snap.portrait.rowsLight ? { portraitLight: snap.portrait.rowsLight } : {}) } : {}) };
   const search = (q: string) => `https://github.com/search?q=${encodeURIComponent(q)}&type=pullrequests`;
   const perMetric: Record<HeaderMetricKey, Source[]> = {
     contributors: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} contributors`, url: `${r.url}/graphs/contributors` })),
@@ -323,7 +326,7 @@ function buildAchievements(cfg: Config, snap: Snapshot, warnings: string[]): Com
 
 function buildStack(snap: Snapshot): ComponentModel | null {
   if (!snap.stack.length) return null;
-  const data: StackData = { langs: snap.stack.map((l) => ({ ...l, label: `${(l.share * 100).toFixed(1)}%` })), footer: footerSources(["api.github.com"]) };
+  const data: StackData = { langs: snap.stack.map((l) => ({ ...l, label: l.share >= 0.01 ? `${Math.round(l.share * 100)}%` : "<1%" })), footer: footerSources(["api.github.com"]) };
   return {
     key: "stack",
     kind: "stack",
@@ -369,6 +372,8 @@ function buildContributions(snap: Snapshot): ComponentModel | null {
 
 export interface PortraitData {
   rows: string[];
+  rowsLight?: string[];
+  style: "halftone" | "ascii";
   login: string;
   footer: string;
 }
@@ -381,11 +386,11 @@ function buildPortrait(cfg: Config, snap: Snapshot): ComponentModel | null {
     key: "portrait",
     kind: "portrait",
     title: `${cfg.profile.name}, portrait`,
-    alt: `ASCII portrait of ${cfg.profile.name}`,
+    alt: `${snap.portrait.style === "halftone" ? "Halftone" : "ASCII"} portrait of ${cfg.profile.name}`,
     link: `https://github.com/${login}`,
     sources: [{ label: avatar ? "GitHub avatar" : "Portrait image", url: avatar ? `https://github.com/${login}` : `https://github.com/${login}/${login}/blob/HEAD/${snap.portrait.source.replace(/^\.\//, "")}` }],
     width: 400,
-    data: { rows: snap.portrait.rows, login, footer: `SRC ${avatar ? "GitHub avatar" : snap.portrait.source}` } satisfies PortraitData,
+    data: { rows: snap.portrait.rows, style: snap.portrait.style ?? "ascii", ...(snap.portrait.rowsLight ? { rowsLight: snap.portrait.rowsLight } : {}), login, footer: `SRC ${avatar ? "GitHub avatar" : snap.portrait.source}` } satisfies PortraitData,
   };
 }
 

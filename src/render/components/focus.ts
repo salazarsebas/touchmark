@@ -1,8 +1,8 @@
 import type { ComponentModel, FocusData, NotableData } from "../../model/models";
-import { measureSpaced, n, text } from "../svg";
+import { n, text } from "../svg";
 import { fitText } from "../text";
 import { finish, intro } from "./sections";
-import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, WIDTH } from "./context";
+import { isSheet, label, meta, type RenderContext, SHEET_GAP, SHEET_INSET, styledWidth, WIDTH } from "./context";
 
 /** Where the last 90 days of public work went, by repository. */
 export function renderFocus(m: ComponentModel, ctx: RenderContext): string {
@@ -31,15 +31,15 @@ export function renderFocus(m: ComponentModel, ctx: RenderContext): string {
   });
   body += `</g>`;
   y += 34;
-  const shareW = measureSpaced(book, "mono-400", 11, "100%", 0) + 6;
+  const shareW = styledWidth(ctx, ctx.theme.meta, "100%") + 6;
   const countW = 90;
   d.repos.forEach((r, i) => {
     const cy = y + i * 26;
     if (i > 0) body += theme.divider({ x1: x, x2: x + w, y: cy - 17, t });
     body += `<rect x="${n(x)}" y="${n(cy - 8)}" width="8" height="8" rx="2" fill="${t.accent}" fill-opacity="${n(op(i))}"/>`;
     body += text(book, "sans-500", 13, x + 18, cy, t.text, fitText(book, "sans-500", 13, r.name, w - 18 - countW - shareW - 20));
-    body += text(book, "mono-400", 11, x + w - shareW - 14, cy, t.muted, `${r.count}`, { anchor: "end" });
-    body += text(book, "mono-400", 11, x + w, cy, t.accent, r.label, { anchor: "end" });
+    body += meta(ctx, x + w - shareW - 14, cy, t.muted, `${r.count}`, { anchor: "end" });
+    body += meta(ctx, x + w, cy, t.accent, r.label, { anchor: "end" });
   });
   y += (d.repos.length - 1) * 26 + 8;
   if (sheet) {
@@ -65,16 +65,15 @@ export function renderNotable(m: ComponentModel, ctx: RenderContext): string {
   d.items.forEach((it, i) => {
     const ry = y + i * rowH;
     if (i > 0) body += theme.divider({ x1: x, x2: x + w, y: ry, t });
-    const status = it.status.toUpperCase();
-    const statusW = measureSpaced(book, "mono-400", 10, status, 0.8);
-    const sizeW = book.measure("mono-400", 11, `${it.additions} ${it.deletions}`) + 8;
+    const statusW = styledWidth(ctx, ctx.theme.label, it.status);
+    const sizeW = styledWidth(ctx, ctx.theme.meta, `${it.additions} ${it.deletions}`) + 8;
     const rightW = Math.max(statusW, sizeW);
-    body += text(book, "mono-400", 10, x, ry + 20, t.muted, fitText(book, "mono-400", 10, it.repo.toUpperCase(), w - rightW - 30, 0.8), { spacing: 0.8 });
+    body += label(ctx, x, ry + 20, t.muted, it.repo, { max: w - rightW - 30 });
     body += text(book, "sans-500", 14, x, ry + 40, t.text, fitText(book, "sans-500", 14, it.title, w - rightW - 30));
-    body += text(book, "mono-400", 10, x + w, ry + 20, it.merged ? t.positive : t.muted, status, { anchor: "end", spacing: 0.8 });
-    const delW = book.measure("mono-400", 11, it.deletions);
-    body += text(book, "mono-400", 11, x + w, ry + 40, t.muted, it.deletions, { anchor: "end" });
-    body += text(book, "mono-400", 11, x + w - delW - 8, ry + 40, t.positive, it.additions, { anchor: "end" });
+    body += label(ctx, x + w, ry + 20, it.merged ? t.positive : t.muted, it.status, { anchor: "end" });
+    const delW = styledWidth(ctx, ctx.theme.meta, it.deletions);
+    body += meta(ctx, x + w, ry + 40, t.muted, it.deletions, { anchor: "end" });
+    body += meta(ctx, x + w - delW - 8, ry + 40, t.positive, it.additions, { anchor: "end" });
   });
   y += d.items.length * rowH;
   if (sheet) {

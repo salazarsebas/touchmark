@@ -52,3 +52,21 @@ export function wrapText(book: FontBook, face: FaceId, size: number, text: strin
   }
   return lines;
 }
+
+/**
+ * Like wrapText, but with lines of similar length: it finds the narrowest width that still needs the same
+ * number of lines, so a paragraph never ends on a lone word.
+ */
+export function balanceText(book: FontBook, face: FaceId, size: number, text: string, width: number, maxLines: number): string[] {
+  const lines = wrapText(book, face, size, text, width, maxLines);
+  if (lines.length < 2 || lines.at(-1)!.endsWith("…")) return lines;
+  let lo = width * 0.5;
+  let hi = width;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    const trial = wrapText(book, face, size, text, mid, maxLines);
+    if (trial.length === lines.length && !trial.at(-1)!.endsWith("…")) hi = mid;
+    else lo = mid;
+  }
+  return wrapText(book, face, size, text, hi, maxLines);
+}

@@ -7,7 +7,7 @@ import { appendSnapshot, type History } from "../src/history/history";
 import { buildModels } from "../src/model/models";
 import { FontBook } from "../src/render/fonts";
 import { renderComponent } from "../src/render/render";
-import { toAscii } from "../src/data/portrait";
+import { toHalftone } from "../src/data/portrait";
 import type { RGBAImage } from "../src/data/image";
 
 const out = join(import.meta.dir, "..", "docs", "gallery");
@@ -99,10 +99,10 @@ for (let i = 0; i < 90; i++) history = appendSnapshot(history, snap(new Date(end
 const latest = snap("2026-12-01", 89);
 const { models } = buildModels(cfg, latest, history);
 const book = await FontBook.load(new URL("../fonts/", import.meta.url));
-for (const theme of ["instrument", "specsheet"] as const)
+for (const theme of ["instrument", "specsheet", "folio"] as const)
   for (const mode of ["dark", "light"] as const)
     for (const m of models) {
-      const svg = await renderComponent(m, { theme, mode, accent: "blue", animations: true, book, snapshotDate: "2026-12-01" });
+      const svg = await renderComponent(m, { theme, mode, accent: theme === "folio" ? "mono" : "blue", animations: true, book, snapshotDate: "2026-12-01" });
       writeFileSync(join(out, `${theme}-${m.key}-${mode}.svg`), svg);
     }
 
@@ -136,13 +136,13 @@ function bust(size = 360): RGBAImage {
   return { width: size, height: size, data };
 }
 
-const withPortrait = { ...cfg, portrait: { image: "avatar", columns: 56, header: true } };
-const portraitSnap = { ...latest, portrait: { source: "avatar", rows: toAscii(bust(), { columns: 56 }) } };
+const withPortrait = { ...cfg, portrait: { image: "avatar", style: "halftone" as const, columns: 64, header: true } };
+const portraitSnap = { ...latest, portrait: { source: "avatar", style: "halftone" as const, rows: toHalftone(bust(), { columns: 64 }), rowsLight: toHalftone(bust(), { columns: 64, ink: "light" }) } };
 const extra = buildModels(withPortrait, portraitSnap, history).models.filter((m) => m.kind === "header" || m.kind === "portrait");
-for (const theme of ["instrument", "specsheet"] as const)
+for (const theme of ["instrument", "specsheet", "folio"] as const)
   for (const mode of ["dark", "light"] as const)
     for (const m of extra) {
-      const svg = await renderComponent(m, { theme, mode, accent: "blue", animations: true, book, snapshotDate: "2026-12-01" });
+      const svg = await renderComponent(m, { theme, mode, accent: theme === "folio" ? "mono" : "blue", animations: true, book, snapshotDate: "2026-12-01" });
       writeFileSync(join(out, `${theme}-${m.kind === "header" ? "header-portrait" : "portrait"}-${mode}.svg`), svg);
     }
-console.log(`wrote ${(models.length + extra.length) * 4} files to docs/gallery`);
+console.log(`wrote ${(models.length + extra.length) * 6} files to docs/gallery`);
