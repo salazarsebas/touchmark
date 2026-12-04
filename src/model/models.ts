@@ -106,14 +106,18 @@ function buildHeader(cfg: Config, snap: Snapshot, hist: History): ComponentModel
   const hosts = ["api.github.com", ...(Object.keys(snap.packages).length ? [...new Set(Object.values(snap.packages).map((p) => hostOf(p.url)))] : [])];
   const data: HeaderData = { name: cfg.profile.name, role: cfg.profile.role, thesis: cfg.profile.thesis, metrics, footer: footerSources(hosts), ...(cfg.portrait?.header && snap.portrait ? { portrait: snap.portrait.rows, portraitStyle: snap.portrait.style ?? "ascii", ...(snap.portrait.rowsLight ? { portraitLight: snap.portrait.rowsLight } : {}) } : {}) };
   const search = (q: string) => `https://github.com/search?q=${encodeURIComponent(q)}&type=pullrequests`;
+  const both = cfg.header.metrics.includes("contributors") && cfg.header.metrics.includes("forks");
+  const shortRepo = (full: string) => full.split("/")[1] ?? full;
   const perMetric: Record<HeaderMetricKey, Source[]> = {
-    contributors: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} contributors`, url: `${r.url}/graphs/contributors` })),
-    forks: repos.map((r) => ({ label: `${r.fullName.split("/")[1]} forks`, url: `${r.url}/network/members` })),
+    // With both repository metrics on the card, one link per repository covers them: its page shows
+    // contributors and forks. With only one, link straight to the page for that figure.
+    contributors: repos.map((r) => (both ? { label: shortRepo(r.fullName), url: r.url } : { label: `${shortRepo(r.fullName)} contributors`, url: `${r.url}/graphs/contributors` })),
+    forks: repos.map((r) => (both ? { label: shortRepo(r.fullName), url: r.url } : { label: `${shortRepo(r.fullName)} forks`, url: `${r.url}/network/members` })),
     merged_prs: [{ label: "Merged PRs", url: search(`is:pr is:merged author:${snap.user.login}`) }],
     downloads: Object.values(snap.packages).map((p) => ({ label: `${hostOf(p.url)}/${p.name.split("/").pop()}`, url: p.url })),
     reviews: [{ label: "Reviews", url: search(`is:pr reviewed-by:${snap.user.login}`) }],
   };
-  const sources: Source[] = [...cfg.header.metrics.flatMap((k) => perMetric[k]), { label: "Metric definitions", url: DOCS_METRICS }];
+  const sources: Source[] = [...new Map([...cfg.header.metrics.flatMap((k) => perMetric[k]), { label: "Metric definitions", url: DOCS_METRICS }].map((x) => [x.url, x])).values()];
   return {
     key: "header",
     kind: "header",
