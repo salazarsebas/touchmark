@@ -14,7 +14,7 @@ export function buildBlock(m: ComponentModel, base: string): string {
     `</picture>`;
   const linked = m.link ? `<a href="${esc(m.link)}">${picture}</a>` : picture;
   const sources = m.sources.map((s) => `<a href="${esc(s.url)}">${esc(s.label)}</a>`).join(" · ");
-  return `<div align="center">\n${linked}\n${sources ? `<br><sub>Sources: ${sources}</sub>\n` : ""}</div>`;
+  return `<div align="center">\n${linked}\n${sources ? `<p><sub>Sources: ${sources}</sub></p>\n` : ""}</div>`;
 }
 
 export function buildBlocks(models: ComponentModel[], base: string): Record<string, string> {
