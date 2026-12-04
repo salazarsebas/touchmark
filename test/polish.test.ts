@@ -14,9 +14,16 @@ describe("traceable header sources", () => {
   test("header links each figure to a page that shows it", () => {
     const m = buildModels(fixtureConfig(), fixtureSnapshot(), fixtureHistory(1)).models.find((x) => x.key === "header")!;
     const urls = m.sources.map((s) => s.url);
-    expect(urls).toContain("https://github.com/akkuea/akkuea/graphs/contributors");
-    expect(urls).toContain("https://github.com/salazarsebas/cougr/network/members");
+    // Contributors and forks are both on the default header, so each repository gets one link to its page.
+    expect(urls).toContain("https://github.com/akkuea/akkuea");
+    expect(new Set(urls).size).toBe(urls.length);
     expect(urls.some((u) => u.startsWith("https://github.com/search?") && decodeURIComponent(u).includes("is:merged author:salazarsebas"))).toBe(true);
+  });
+
+  test("with a single repository metric the header links straight to that figure", () => {
+    const cfg = fixtureConfig("header: { metrics: [forks, merged_prs] }\n");
+    const m = buildModels(cfg, fixtureSnapshot(), fixtureHistory(1)).models.find((x) => x.key === "header")!;
+    expect(m.sources.map((s) => s.url)).toContain("https://github.com/salazarsebas/cougr/network/members");
   });
 });
 
