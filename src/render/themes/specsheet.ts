@@ -6,6 +6,10 @@ import type { Theme } from "./types";
 export function specsheet(book: FontBook): Theme {
   const theme: Theme = {
     name: "specsheet",
+    label: { face: "mono-400", size: 10, spacing: 1, caps: true },
+    meta: { face: "mono-400", size: 11, spacing: 0, caps: false },
+    role: { face: "mono-400", size: 11, spacing: 1.2, caps: true, accent: true },
+    monochrome: false,
     book,
     padding: 26,
     metricHeight: 74,

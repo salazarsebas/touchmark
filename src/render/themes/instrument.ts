@@ -9,6 +9,10 @@ const LABEL_SPACING = 1.1;
 export function instrument(book: FontBook): Theme {
   const theme: Theme = {
     name: "instrument",
+    label: { face: "mono-400", size: 10, spacing: 1, caps: true },
+    meta: { face: "mono-400", size: 11, spacing: 0, caps: false },
+    role: { face: "mono-400", size: 11, spacing: 1.2, caps: true, accent: true },
+    monochrome: false,
     book,
     padding: 30,
     metricHeight: 70,

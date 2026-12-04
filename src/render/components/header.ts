@@ -1,12 +1,13 @@
 import type { ComponentModel, HeaderData } from "../../model/models";
-import { drawPortrait } from "../portrait";
+import { drawHalftone, drawPortrait } from "../portrait";
+import { HALFTONE_LEVELS } from "../../data/portrait";
 import { text } from "../svg";
-import { fitText, wrapText } from "../text";
-import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, WIDTH } from "./context";
+import { balanceText, fitText } from "../text";
+import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, styled, WIDTH } from "./context";
 
 export function renderHeader(m: ComponentModel, ctx: RenderContext): string {
   const d = m.data as HeaderData;
-  if (d.portrait?.length) return renderPortraitHeader(m, ctx, d.portrait);
+  if (d.portrait?.length) return renderPortraitHeader(m, ctx, ctx.mode === "dark" && d.portraitLight?.length ? d.portraitLight : d.portrait, d.portraitStyle ?? "ascii");
   const { theme, t, book } = ctx;
   const sheet = isSheet(ctx);
   const P = theme.padding;
@@ -18,9 +19,9 @@ export function renderHeader(m: ComponentModel, ctx: RenderContext): string {
   y += 44;
   body += text(book, "sans-600", 30, inner, y, t.text, fitText(book, "sans-600", 30, d.name, textWidth, -0.6), { spacing: -0.6 });
   y += 24;
-  body += text(book, "mono-400", 11, inner, y, t.accent, fitText(book, "mono-400", 11, d.role.toUpperCase(), textWidth, 1.2), { spacing: 1.2 });
+  body += styled(ctx, theme.role, inner, y, theme.role.accent ? t.accent : t.muted, d.role, { max: textWidth });
   y += 26;
-  const thesis = wrapText(book, "sans-400", 14.5, d.thesis, textWidth, 2);
+  const thesis = balanceText(book, "sans-400", 14.5, d.thesis, textWidth, 2);
   thesis.forEach((line, i) => {
     body += text(book, "sans-400", 14.5, inner, y + i * 21, t.muted, line, { cls: "tm-desc" });
   });
@@ -54,7 +55,7 @@ const PORTRAIT_W = 250;
 const GUTTER = 36;
 
 /** Header with the ASCII portrait on the left and name, thesis and metrics stacked on the right. */
-function renderPortraitHeader(m: ComponentModel, ctx: RenderContext, rows: string[]): string {
+function renderPortraitHeader(m: ComponentModel, ctx: RenderContext, rows: string[], style: "halftone" | "ascii"): string {
   const d = m.data as HeaderData;
   const { theme, t, book, animations } = ctx;
   const sheet = isSheet(ctx);
@@ -65,7 +66,7 @@ function renderPortraitHeader(m: ComponentModel, ctx: RenderContext, rows: strin
   y += 22;
   const top = y;
 
-  const portrait = drawPortrait(book, t, rows, inner, top, PORTRAIT_W, animations);
+  const portrait = style === "halftone" ? drawHalftone(t, rows, inner, top, PORTRAIT_W, HALFTONE_LEVELS, animations) : drawPortrait(book, t, rows, inner, top, PORTRAIT_W, animations);
   const tx = inner + PORTRAIT_W + GUTTER;
   const tw = WIDTH - inner - tx;
 
@@ -73,9 +74,9 @@ function renderPortraitHeader(m: ComponentModel, ctx: RenderContext, rows: strin
   let ty = 30;
   let col = text(book, "sans-600", 28, tx, ty, t.text, fitText(book, "sans-600", 28, d.name, tw, -0.6), { spacing: -0.6 });
   ty += 22;
-  col += text(book, "mono-400", 11, tx, ty, t.accent, fitText(book, "mono-400", 11, d.role.toUpperCase(), tw, 1.2), { spacing: 1.2 });
+  col += styled(ctx, theme.role, tx, ty, theme.role.accent ? t.accent : t.muted, d.role, { max: tw });
   ty += 26;
-  const thesis = wrapText(book, "sans-400", 14, d.thesis, tw, 4);
+  const thesis = balanceText(book, "sans-400", 14, d.thesis, tw, 4);
   thesis.forEach((line, i) => {
     col += text(book, "sans-400", 14, tx, ty + i * 20.5, t.muted, line, { cls: "tm-desc" });
   });

@@ -1,35 +1,35 @@
 import type { ComponentModel, ProjectData } from "../../model/models";
 import { achievementRows } from "./rows";
 import { sparkline } from "../sparkline";
-import { esc, measureSpaced, n, text } from "../svg";
-import { fitText, wrapText } from "../text";
-import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, WIDTH } from "./context";
+import { esc, n, text } from "../svg";
+import { balanceText, fitText } from "../text";
+import { isSheet, label as lbl, meta, type RenderContext, SHEET_GAP, SHEET_INSET, snapshotLabel, styledWidth, WIDTH } from "./context";
 
 const SPARK_W = 230;
 const SPARK_H = 56;
 
 /** "LIVE ON TESTNET · WRITZ.XYZ" when the project declares a network, "LIVE · HOST" otherwise. */
 function statusLabel(d: ProjectData): string {
-  return `${d.network ? `LIVE ON ${d.network.toUpperCase()}` : "LIVE"} · ${(d.host ?? "").toUpperCase()}`;
+  return `${d.network ? `Live on ${d.network}` : "Live"} · ${d.host ?? ""}`;
 }
 
 function statusWidth(d: ProjectData, ctx: RenderContext): number {
-  return d.live && d.host ? measureSpaced(ctx.book, "mono-400", 10.5, statusLabel(d), 1.1) + 20 : 0;
+  return d.live && d.host ? styledWidth(ctx, ctx.theme.label, statusLabel(d)) + 20 : 0;
 }
 
 const AV = 11;
 
 /** A row of team members: avatar and @login, wrapping before it runs out of width. Returns its height. */
 function teamRow(d: ProjectData, ctx: RenderContext, x: number, y: number, w: number, id: string): { svg: string; height: number } {
-  const { t, book } = ctx;
+  const { t } = ctx;
   if (!d.team.length) return { svg: "", height: 0 };
-  let svg = text(book, "mono-400", 10, x, y + 4, t.muted, "TEAM", { spacing: 1 });
-  const x0 = x + measureSpaced(book, "mono-400", 10, "TEAM", 1) + 22;
+  let svg = lbl(ctx, x, y + 4, t.muted, "Team");
+  const x0 = x + styledWidth(ctx, ctx.theme.label, "Team") + 22;
   let cx = x0;
   let cy = y;
   d.team.forEach((p, i) => {
     const label = `@${p.login}`;
-    const itemW = AV * 2 + 8 + book.measure("mono-400", 11, label) + 22;
+    const itemW = AV * 2 + 8 + styledWidth(ctx, ctx.theme.meta, label) + 22;
     if (cx + itemW > x + w && cx > x0) {
       cx = x0;
       cy += 30;
@@ -39,21 +39,21 @@ function teamRow(d: ProjectData, ctx: RenderContext, x: number, y: number, w: nu
       ? `<clipPath id="${id}${i}"><circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}"/></clipPath><image href="${esc(p.avatar)}" x="${n(ax - AV)}" y="${n(cy - AV)}" width="${AV * 2}" height="${AV * 2}" clip-path="url(#${id}${i})" preserveAspectRatio="xMidYMid slice"/>`
       : `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="${t.accentSoft}"/>`;
     svg += `<circle cx="${n(ax)}" cy="${n(cy)}" r="${AV}" fill="none" stroke="${t.border}"/>`;
-    svg += text(book, "mono-400", 11, cx + AV * 2 + 8, cy + 4, t.text, label);
+    svg += meta(ctx, cx + AV * 2 + 8, cy + 4, t.text, label);
     cx += itemW;
   });
   return { svg, height: cy - y + 30 };
 }
 
 function statusTag(d: ProjectData, ctx: RenderContext, x: number, y: number): string {
-  const { t, book } = ctx;
+  const { t } = ctx;
   if (!d.live || !d.host) return "";
   const label = statusLabel(d);
-  const w = measureSpaced(book, "mono-400", 10.5, label, 1.1);
+  const w = styledWidth(ctx, ctx.theme.label, label);
   return (
     `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="5" fill="${t.positive}" fill-opacity=".2" class="tm-pulse"/>` +
     `<circle cx="${n(x - w - 10)}" cy="${n(y - 3.5)}" r="2.6" fill="${t.positive}"/>` +
-    text(book, "mono-400", 10.5, x, y, t.positive, label, { spacing: 1.1, anchor: "end" })
+    lbl(ctx, x, y, t.positive, label, { anchor: "end" })
   );
 }
 
@@ -63,7 +63,7 @@ export function renderProject(m: ComponentModel, ctx: RenderContext): string {
 }
 
 function eyebrowText(d: ProjectData): string {
-  return [d.code, ...d.stack, ...(d.network && !d.live ? [d.network.toUpperCase()] : [])].join(" · ");
+  return [d.code, ...d.stack, ...(d.network && !d.live ? [d.network === "mainnet" ? "Mainnet" : "Testnet"] : [])].join(" · ");
 }
 
 function renderInstrument(m: ComponentModel, d: ProjectData, ctx: RenderContext): string {
@@ -79,7 +79,7 @@ function renderInstrument(m: ComponentModel, d: ProjectData, ctx: RenderContext)
   body += text(book, "sans-600", 28, P, y, t.text, fitText(book, "sans-600", 28, d.name, WIDTH - P * 2 - (hasSpark ? SPARK_W + 30 : 0)), { spacing: -0.6 });
   y += 26;
   const descW = WIDTH - P * 2 - (hasSpark ? SPARK_W + 40 : 0);
-  const lines = d.description ? wrapText(book, "sans-400", 13.5, d.description, descW, 2) : [];
+  const lines = d.description ? balanceText(book, "sans-400", 13.5, d.description, descW, 2) : [];
   lines.forEach((line, i) => {
     body += text(book, "sans-400", 13.5, P, y + i * 20, t.muted, line, { cls: "tm-desc" });
   });
@@ -87,7 +87,7 @@ function renderInstrument(m: ComponentModel, d: ProjectData, ctx: RenderContext)
   if (hasSpark) {
     const sx = right - SPARK_W;
     const sy = 66;
-    body += text(book, "mono-400", 9.5, right, sy - 8, t.muted, d.sparkLabel.toUpperCase(), { spacing: 1, anchor: "end" });
+    body += lbl(ctx, right, sy - 8, t.muted, d.sparkLabel, { anchor: "end" });
     body += `<g transform="translate(${n(sx)} ${n(sy)})">${sparkline({ values: d.spark, w: SPARK_W, h: SPARK_H, color: t.accent, animate: animations, id: "tm-spark" })}</g>`;
     y = Math.max(y, sy + SPARK_H);
   }
@@ -134,12 +134,12 @@ function renderSheet(m: ComponentModel, d: ProjectData, ctx: RenderContext): str
   let left = "";
   let y = I + 30;
   const live = statusWidth(d, ctx);
-  left += theme.eyebrow({ x: px, y, t, text: d.network && !d.live ? `${d.code} · ${d.network.toUpperCase()}` : d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...(live ? { maxWidth: leftW - 36 - live - 24 } : {}) });
+  left += theme.eyebrow({ x: px, y, t, text: d.network && !d.live ? `${d.code} · ${d.network === "mainnet" ? "Mainnet" : "Testnet"}` : d.code, verified: d.evidence === "traction", evidence: d.evidence !== "traction" && !d.live, right: I + leftW - 16, ...(live ? { maxWidth: leftW - 36 - live - 24 } : {}) });
   if (d.live) left += statusTag(d, ctx, I + leftW - 16, y);
   y += 36;
   left += text(book, "sans-600", 26, px, y, t.text, fitText(book, "sans-600", 26, d.name, leftW - 40), { spacing: -0.5 });
   y += 24;
-  const lines = d.description ? wrapText(book, "sans-400", 12.5, d.description, leftW - 40, 2) : [];
+  const lines = d.description ? balanceText(book, "sans-400", 12.5, d.description, leftW - 40, 2) : [];
   lines.forEach((line, i) => {
     left += text(book, "sans-400", 12.5, px, y + i * 18, t.muted, line, { cls: "tm-desc" });
   });

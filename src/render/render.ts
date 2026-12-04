@@ -45,7 +45,7 @@ export async function renderComponent(m: ComponentModel, o: RenderOptions): Prom
   const render = RENDERERS[m.kind];
   if (!render) throw new Error(`no renderer for component kind "${m.kind}"`);
   o.book.reset();
-  const ctx: RenderContext = { theme: getTheme(o.theme, o.book), t: tokens(o.theme, o.mode, o.accent), book: o.book, animations: o.animations, snapshotDate: o.snapshotDate };
+  const ctx: RenderContext = { theme: getTheme(o.theme, o.book), t: tokens(o.theme, o.mode, o.accent), book: o.book, animations: o.animations, snapshotDate: o.snapshotDate, mode: o.mode };
   const svg = render(m, ctx);
   const css = await o.book.css();
   return svg.replace("/*TM_FONTS*/", css + BASE_STYLE + (o.animations ? MOTION : ""));

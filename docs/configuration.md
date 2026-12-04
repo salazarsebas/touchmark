@@ -7,14 +7,15 @@ Touchmark reads `touchmark.yml` from the root of your profile repository. Unknow
 | `profile.name` | string | required | Shown on the header card. |
 | `profile.role` | string | required | One line, for example `Founder, Acme Labs`. |
 | `profile.thesis` | string | required | What you build and why. Wraps to two lines, or four beside a portrait. |
-| `theme` | `instrument` \| `specsheet` | `instrument` | |
-| `accent` | `blue` \| `green` \| `amber` \| `violet` \| `rose` \| `lime` | `blue` | Every accent passes WCAG AA in light and dark mode. |
+| `theme` | `instrument` \| `specsheet` \| `folio` | `instrument` | `folio` is monochrome and editorial; pair it with `accent: mono`. |
+| `accent` | `blue` \| `green` \| `amber` \| `violet` \| `rose` \| `lime` \| `mono` | `blue` | Every accent passes WCAG AA in light and dark mode. `mono` uses the text color. |
 | `animations` | boolean | `true` | Subtle one-shot motion. Always off for `prefers-reduced-motion`. |
 | `maintained` | `owner/repo[]` | `[]` | Feeds the header, the maintainer card and the footprint exclusions. |
 | `exclude_owners` | string[] | `[]` | Owners left out of the footprint. |
 | `header.metrics` | up to 4 of `contributors`, `forks`, `merged_prs`, `downloads`, `reviews` | first four | |
 | `portrait.image` | `avatar` or a repository path | `avatar` | See [Portrait](#portrait). |
-| `portrait.columns` | 24 to 96 | `56` | More columns, more detail. |
+| `portrait.style` | `halftone` \| `ascii` | `halftone` | Dots sized by tone, or characters. |
+| `portrait.columns` | 24 to 96 | `64` halftone, `56` ascii | More columns, more detail. |
 | `portrait.header` | boolean | `true` | Draw the portrait inside the header card. |
 | `footprint.limit` | 1 to 12 | `6` | |
 | `footprint.pin` | `owner/repo[]` | `[]` | Shown first, in this order, if you have a merged PR there. |
@@ -55,11 +56,16 @@ Available metrics: `stars`, `forks`, `contributors`, `merged_prs`, `releases`, `
 ```yaml
 portrait:
   image: avatar          # your GitHub avatar, or a PNG/JPEG path in this repository
-  columns: 56
+  style: halftone        # halftone (default) or ascii
   header: true           # false keeps the classic header and only builds the portrait card
 ```
 
-Touchmark turns the image into ASCII on every run: it removes a plain background, crops to the subject, boosts local contrast so features survive the downsampling, and maps each cell to a character from ` .:-=+*#%@`. Dense characters take your accent color. With animations on, the rows are typed in from the top behind a scan line.
+Touchmark redraws the image on every run. It removes a plain background, crops to the subject and converts it to gray in a way that keeps color contrast, so two colors of the same brightness don't merge. It then sharpens edges and local contrast, and spreads the rounding error across neighboring cells so gradients stay smooth.
+
+- **`halftone`** draws dots whose area follows the tone, like a printed screen. It is the most faithful at card size.
+- **`ascii`** uses a 16-step character ramp calibrated to how much ink each JetBrains Mono glyph actually puts down.
+
+Both styles use a single ink, the text color. Dark cards get their own version where ink marks light instead of shadow, so the portrait reads as a positive in both modes. With animations on, it fades in behind a scan line.
 
 A transparent PNG gives the cleanest result, because Touchmark uses its alpha channel as the cutout. Busy photo backgrounds can't be separated reliably, so cut the subject out first, for example with an image editor's "remove background" tool. A path outside the repository is rejected. If the image can't be read on a run, the last portrait is kept.
 

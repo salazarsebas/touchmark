@@ -214,7 +214,7 @@ describe("notable pull requests", () => {
       ],
     };
     const m = buildModels(fixtureConfig(), snap, fixtureHistory(1)).models.find((x) => x.kind === "notable")!;
-    expect((m.data as NotableData).items[0]!.status).toBe("Merged OCT 2026");
+    expect((m.data as NotableData).items[0]!.status).toBe("Merged Oct 2026");
     expect(m.sources.map((s) => s.url)).toEqual(["https://github.com/o/r/pull/42", "https://github.com/o/s/pull/9"]);
     for (const theme of ["instrument", "specsheet"] as const) {
       const svg = await render(m, theme);

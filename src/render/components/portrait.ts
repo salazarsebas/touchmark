@@ -1,5 +1,6 @@
 import type { ComponentModel, PortraitData } from "../../model/models";
-import { drawPortrait } from "../portrait";
+import { drawHalftone, drawPortrait } from "../portrait";
+import { HALFTONE_LEVELS } from "../../data/portrait";
 import { isSheet, type RenderContext, SHEET_INSET, snapshotLabel } from "./context";
 
 /** Narrow card meant to sit beside another image, for example in a two-column table. */
@@ -15,7 +16,8 @@ export function renderPortrait(m: ComponentModel, ctx: RenderContext): string {
   let y = sheet ? SHEET_INSET + 30 : 40;
   let body = theme.eyebrow({ x: inner, y, t, text: `Portrait · @${d.login}`, right: W - inner, maxWidth: W - inner * 2 });
   y += 22;
-  const p = drawPortrait(book, t, d.rows, inner, y, W - inner * 2, animations);
+  const rows = ctx.mode === "dark" && d.rowsLight?.length ? d.rowsLight : d.rows;
+  const p = d.style === "halftone" ? drawHalftone(t, rows, inner, y, W - inner * 2, HALFTONE_LEVELS, animations) : drawPortrait(book, t, rows, inner, y, W - inner * 2, animations);
   y += p.height + (sheet ? 16 : 10);
   if (sheet) body = theme.panel({ x: SHEET_INSET, y: SHEET_INSET, w: W - SHEET_INSET * 2, h: y - SHEET_INSET, t }) + body;
   body += p.svg;

@@ -1,8 +1,8 @@
 import type { ComponentModel, ContributionsData } from "../../model/models";
 import { planSnake } from "../snake";
-import { n, text } from "../svg";
+import { n } from "../svg";
 import { finish, intro } from "./sections";
-import { isSheet, type RenderContext, SHEET_GAP, SHEET_INSET, WIDTH } from "./context";
+import { isSheet, label, type RenderContext, SHEET_GAP, SHEET_INSET, styledWidth, WIDTH } from "./context";
 
 const LEVEL_OPACITY = [0, 0.3, 0.5, 0.74, 1];
 const SEGMENTS = [1, 0.78, 0.58, 0.42, 0.28];
@@ -11,7 +11,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 
 export function renderContributions(m: ComponentModel, ctx: RenderContext): string {
   const d = m.data as ContributionsData;
-  const { theme, t, book, animations } = ctx;
+  const { theme, t, animations } = ctx;
   const sheet = isSheet(ctx);
   const head = intro(ctx, { eyebrow: "Contributions · Last 12 months", headline: `${d.total} contributions in the last year`, verified: true });
   let body = head.svg;
@@ -27,7 +27,7 @@ export function renderContributions(m: ComponentModel, ctx: RenderContext): stri
   const panelTop = head.y + SHEET_GAP;
 
   // Month labels above the grid.
-  for (const mo of d.months) body += text(book, "mono-400", 9, x0 + mo.week * pitch, top - 10, t.muted, mo.label.toUpperCase(), { spacing: 0.8 });
+  for (const mo of d.months) body += label(ctx, x0 + mo.week * pitch, top - 10, t.muted, mo.label);
 
   // Empty cells as one patterned rect; active cells drawn on top with <use>.
   const rows = 7;
@@ -73,14 +73,14 @@ export function renderContributions(m: ComponentModel, ctx: RenderContext): stri
   let y = top + rows * pitch + 22;
   const right = x0 + pitch * cols - 3;
   const sw = cell;
-  const moreW = book.measure("mono-400", 9.5, "MORE") + 3;
+  const moreW = styledWidth(ctx, ctx.theme.label, "More") + 3;
   let lx = right - moreW - 10 - 5 * (sw + 3) + 3;
-  body += text(book, "mono-400", 9.5, lx - 10, y, t.muted, "LESS", { anchor: "end", spacing: 0.8 });
+  body += label(ctx, lx - 10, y, t.muted, "Less", { anchor: "end" });
   LEVEL_OPACITY.forEach((o, i) => {
     body += `<rect x="${n(lx)}" y="${n(y - sw + 2)}" width="${n(sw)}" height="${n(sw)}" rx="2.5" fill="${i === 0 ? t.text : t.accent}" fill-opacity="${i === 0 ? 0.07 : o}"/>`;
     lx += sw + 3;
   });
-  body += text(book, "mono-400", 9.5, right, y, t.muted, "MORE", { anchor: "end", spacing: 0.8 });
+  body += label(ctx, right, y, t.muted, "More", { anchor: "end" });
   y += 8;
 
   if (sheet) {
