@@ -37718,6 +37718,7 @@ var require_subset_font = __commonJS(function(exports, module) {
   var HB_SUBSET_SETS_NAME_ID = 4;
   var HB_SUBSET_SETS_LAYOUT_FEATURE_TAG = 6;
   var HB_SUBSET_FLAGS_NO_HINTING = 1;
+  var HB_SUBSET_FLAGS_NOTDEF_OUTLINE = 64;
   var HB_SUBSET_FLAGS_GLYPH_NAMES = 128;
   var HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE = 512;
   function HB_TAG(str) {
@@ -37733,6 +37734,7 @@ var require_subset_font = __commonJS(function(exports, module) {
     noLayoutClosure,
     glyphNames,
     noHinting,
+    notdefOutline,
     dropTables,
     keepAllGlyphs = false
   } = {}) {
@@ -37778,7 +37780,7 @@ var require_subset_font = __commonJS(function(exports, module) {
         harfbuzzJsWasm.hb_set_add(inputNameIds, nameId);
       }
     }
-    if (noLayoutClosure || noHinting || glyphNames) {
+    if (noLayoutClosure || noHinting || glyphNames || notdefOutline) {
       let flags = harfbuzzJsWasm.hb_subset_input_get_flags(input);
       if (noLayoutClosure) {
         flags |= HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE;
@@ -37788,6 +37790,9 @@ var require_subset_font = __commonJS(function(exports, module) {
       }
       if (glyphNames) {
         flags |= HB_SUBSET_FLAGS_GLYPH_NAMES;
+      }
+      if (notdefOutline) {
+        flags |= HB_SUBSET_FLAGS_NOTDEF_OUTLINE;
       }
       if (flags !== harfbuzzJsWasm.hb_subset_input_get_flags(input)) {
         harfbuzzJsWasm.hb_subset_input_set_flags(input, flags);
