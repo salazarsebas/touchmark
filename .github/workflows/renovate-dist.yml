@@ -1,0 +1,46 @@
+name: Renovate dist
+
+# Runtime dependencies are bundled into dist/, and CI requires it to be up to date.
+# Renovate cannot run the build itself, so this workflow rebuilds dist/ on its branches,
+# commits the result and starts CI again, because pushes made with GITHUB_TOKEN do not.
+
+on:
+  push:
+    branches: ["renovate/**"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: renovate-dist-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    if: github.actor == 'renovate[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Commit dist and rerun CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain -- dist)" ]; then
+            echo "dist/ is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist
+          git commit -m "chore: rebuild dist"
+          git push origin "HEAD:${GITHUB_REF}"
+          gh workflow run ci.yml --ref "${GITHUB_REF_NAME}"
