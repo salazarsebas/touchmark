@@ -4,8 +4,8 @@ profile:
   role: Staff Engineer, Open Source
   thesis: I maintain developer tooling for distributed systems and help new contributors ship their first production code.
 
-theme: instrument # instrument | specsheet
-accent: blue      # blue | green | amber | violet | rose | lime
+theme: instrument # instrument | specsheet | folio
+accent: blue      # blue | green | amber | violet | rose | lime | mono
 
 # Repositories you maintain. They feed the header and the maintainer card.
 maintained: [maraquinn/orbit, maraquinn/lattice]

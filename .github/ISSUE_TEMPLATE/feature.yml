@@ -1,0 +1,23 @@
+name: Feature or card idea
+description: Propose a card, a metric, a theme or an option.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What should a reader learn from it
+      description: Touchmark shows impact, not activity. Describe what this would prove about the person or project.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where the data comes from
+      description: Every figure must come from a public API that a reader can check. Name the endpoint or page.
+    validations:
+      required: true
+  - type: textarea
+    id: sketch
+    attributes:
+      label: Sketch or example
+      description: A mockup, a screenshot from elsewhere, or a few lines describing the layout.

@@ -1,0 +1,36 @@
+name: Bug report
+description: A card renders wrong, a number looks off, or a run fails.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. Screenshots of the card help a lot.
+    validations:
+      required: true
+  - type: input
+    id: run
+    attributes:
+      label: Workflow run
+      description: Link to the failing or affected run, if there is one.
+      placeholder: https://github.com/you/you/actions/runs/123
+  - type: textarea
+    id: config
+    attributes:
+      label: touchmark.yml
+      description: Your configuration, or the part that matters.
+      render: yaml
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The ref in `uses:`, for example `v1` or `v1.4.2`.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where does it show
+      multiple: true
+      options: [Light mode, Dark mode, Both, Not a visual issue]
