@@ -1,6 +1,6 @@
 {
   "name": "touchmark",
-  "version": "1.0.0",
+  "version": "1.4.2",
   "private": true,
   "description": "Verified, premium impact cards for your GitHub profile README.",
   "type": "module",

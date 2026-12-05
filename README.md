@@ -9,7 +9,7 @@
 
 Every number links back to its source, and the cards are designed for people who decide whether to fund or hire you.
 
-[Quick start](#quick-start) · [Gallery](#gallery) · [How it works](#how-it-works) · [Configuration](docs/configuration.md) · [Metric definitions](docs/metrics.md)
+[Quick start](#quick-start) · [Gallery](#gallery) · [How it works](#how-it-works) · [Configuration](docs/configuration.md) · [Metric definitions](docs/metrics.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -22,7 +22,7 @@ Every number links back to its source, and the cards are designed for people who
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/instrument-header-portrait-dark.svg">
-  <img alt="Example header card with an ASCII portrait beside the name, role, thesis and four verified metrics" src="docs/gallery/instrument-header-portrait-light.svg" width="830">
+  <img alt="Example header card with a halftone portrait beside the name, role, thesis and four verified metrics" src="docs/gallery/instrument-header-portrait-light.svg" width="830">
 </picture>
 
 <picture>
@@ -116,7 +116,7 @@ Each card comes in three themes, with light and dark variants that follow the vi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/specsheet-header-portrait-dark.svg">
-  <img alt="Specsheet header card with an ASCII portrait" src="docs/gallery/specsheet-header-portrait-light.svg" width="830">
+  <img alt="Specsheet header card with a halftone portrait" src="docs/gallery/specsheet-header-portrait-light.svg" width="830">
 </picture>
 
 <picture>
@@ -226,6 +226,10 @@ Trends never get invented. A new install shows current values only; sparklines a
 **Does it read private repositories?** No. With the default token Touchmark only reports public data, which anyone can check, and merged pull requests are always restricted to public repositories. See [metric definitions](docs/metrics.md) for the one exception if you switch to a personal token.
 
 **Can I use it without touching my README?** Yes. Set `readme: ""` and reference the SVGs on the `touchmark` branch yourself.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting, ask setup questions in [Discussions](https://github.com/salazarsebas/touchmark/discussions), and report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

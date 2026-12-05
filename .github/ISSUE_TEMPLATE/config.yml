@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help with setup
+    url: https://github.com/salazarsebas/touchmark/discussions/categories/q-a
+    about: Ask in Discussions. Please check the configuration docs first.
+  - name: Security vulnerability
+    url: https://github.com/salazarsebas/touchmark/security/advisories/new
+    about: Report it privately, not as an issue.
