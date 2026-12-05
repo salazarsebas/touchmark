@@ -86,6 +86,8 @@ projects:
 
 Run the workflow once from the Actions tab. Touchmark commits the SVGs to a `touchmark` branch and fills in the markers. After that it refreshes daily, and it only touches your README when something structural changes.
 
+To see the whole setup working, with nothing else around it, open [touchmark-example](https://github.com/salazarsebas/touchmark-example): one config file, one workflow and a README with four cards.
+
 ## Gallery
 
 Each card comes in three themes, with light and dark variants that follow the viewer's GitHub setting.
